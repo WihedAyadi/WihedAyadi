@@ -46,6 +46,9 @@
     <symbol id="tiles" viewBox="0 0 24 24">
       <path fill="currentColor" d="m12 .5 5 5-5 5-5-5zm6.5 6.5 5 5-5 5-5-5zM12 13.5l5 5-5 5-5-5zM5.5 7l5 5-5 5-5-5z"/>
     </symbol>
+    <symbol id="arrow" viewBox="0 0 20 16">
+      <path d="M1 8h17m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </symbol>
   </svg>
 
   <a class="skip" href="#work">Skip to selected work</a>
@@ -102,12 +105,36 @@
             <details name="projects" open>
               <summary><span>AeroRAG Benchmark Lab</span></summary>
               <div class="project-content">
-                <p>Can a search system tell when a manual doesn’t have the answer? I built a benchmark with 26 questions, four of them deliberately unanswerable.</p>
-                <ul aria-label="Technologies"><li>Python</li><li>RAG</li><li>OCR</li></ul>
-                <a class="repo" href="https://github.com/WihedAyadi/AeroRAG-Benchmark-Lab">
-                  <svg aria-hidden="true"><use href="#github"/></svg>
-                  <span>View on GitHub<span class="sr-only"> — AeroRAG Benchmark Lab</span></span>
-                </a>
+                <div class="case-body">
+                  <div class="case-intro">
+                    <p>Can a search system tell when a manual doesn’t have the answer? I built a benchmark with 26 questions, four of them deliberately unanswerable.</p>
+                    <ul aria-label="Technologies"><li>Python</li><li>RAG</li><li>OCR</li></ul>
+                  </div>
+                  <div id="aero-case" hidden>
+                    <div id="case-file"><span></span> · Synthetic row from parts.csv</div>
+                    <h3 tabindex="-1" aria-describedby="case-file case-record"></h3>
+                    <div id="case-record">
+                      <span>panel PN-360</span> <span>48 g</span> <span>gloss</span>
+                    </div>
+                    <div id="case-verdict" tabindex="-1" hidden></div>
+                    <div class="case-actions">
+                      <button type="button" class="case-answer">Answer</button>
+                      <button type="button" class="case-withhold">Withhold</button>
+                      <button type="button" class="case-next" hidden>
+                        <span></span><svg aria-hidden="true"><use href="#arrow"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="case-links">
+                  <a class="repo" href="https://github.com/WihedAyadi/AeroRAG-Benchmark-Lab">
+                    <svg aria-hidden="true"><use href="#github"/></svg>
+                    <span>View on GitHub<span class="sr-only"> — AeroRAG Benchmark Lab</span></span>
+                  </a>
+                  <button type="button" class="case-toggle" aria-controls="aero-case" aria-expanded="false" hidden>
+                    <span>Try a case</span><svg aria-hidden="true"><use href="#arrow"/></svg>
+                  </button>
+                </div>
               </div>
             </details>
             <details name="projects">

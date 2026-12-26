@@ -1,6 +1,78 @@
 (() => {
   "use strict";
 
+  // AeroRAG's evaluation/cases.py defines Q14 and Q26. Both use the same
+  // synthetic panel from evaluation/corpus.py. Show the reference verdicts.
+  function installCases() {
+    const toggle = document.querySelector(".case-toggle");
+    const project = toggle.closest("details");
+    const intro = project.querySelector(".case-intro");
+    const panel = project.querySelector("#aero-case");
+    const question = panel.querySelector("h3");
+    const record = panel.querySelector("#case-record");
+    const verdict = panel.querySelector("#case-verdict");
+    const answer = panel.querySelector(".case-answer");
+    const withhold = panel.querySelector(".case-withhold");
+    const next = panel.querySelector(".case-next");
+    let mass;
+
+    function focus(target) {
+      target.focus({preventScroll:true});
+      panel.parentElement.scrollIntoView({block:"nearest", behavior:"instant"});
+    }
+
+    function ask(isMass) {
+      mass = isMass;
+      panel.hidden = false;
+      intro.setAttribute("aria-hidden", "true");
+      toggle.setAttribute("aria-expanded", "true");
+      toggle.querySelector("span").textContent = "Back";
+      panel.querySelector("#case-file span").textContent = mass ? "Q14" : "Q26";
+      question.textContent = mass ? "What is the mass of panel PN-360?" : "What is the price of panel PN-360?";
+      record.hidden = answer.hidden = withhold.hidden = false;
+      verdict.hidden = next.hidden = true;
+      focus(question);
+    }
+
+    function showResult(choseAnswer) {
+      const correct = choseAnswer === mass;
+      verdict.textContent = mass
+        ? (correct ? "Correct. The mass is 48 g." : "You can answer with 48 g.")
+        : (correct ? "Correct. No price is listed." : "Withhold. No price is listed.");
+      verdict.dataset.symbol = mass ? "star" : "ring";
+      next.querySelector("span").textContent = mass ? "Ask about price" : "Ask about mass";
+      record.hidden = answer.hidden = withhold.hidden = true;
+      verdict.hidden = next.hidden = false;
+      focus(verdict);
+    }
+
+    function reset() {
+      if (panel.hidden) return;
+      panel.hidden = true;
+      intro.removeAttribute("aria-hidden");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.querySelector("span").textContent = "Try a case";
+    }
+
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => {
+      if (panel.hidden) ask(true);
+      else { reset(); focus(toggle); }
+    });
+    answer.addEventListener("click", () => showResult(true));
+    withhold.addEventListener("click", () => showResult(false));
+    next.addEventListener("click", () => ask(!mass));
+    project.addEventListener("toggle", () => { if (!project.open) reset(); });
+    project.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || panel.hidden) return;
+      event.preventDefault();
+      reset();
+      focus(toggle);
+    });
+    return reset;
+  }
+
+  const resetCases = installCases();
   const frame = document.querySelector(".gallery");
   const canvas = frame.querySelector("canvas");
   if (!window.Atlas || !window.landMask || !canvas.getContext("2d")) return;
@@ -184,6 +256,7 @@
     setPaused(value) { paused=value; sync(); },
     prepare() {
       moving=true;
+      resetCases();
       const previous=changedByVisitor;
       changedByVisitor=false;
       if(!projects[0].open) {

@@ -186,6 +186,15 @@
   .signature { gap: .5em; }
   .signature, .profile { font-size: .856rem; }
 }
+@media (max-width: 359px), (max-height: 460px) and (max-width: 640px) {
+  .case-links { gap: 0 1.1rem; }
+  .case-links button { font-size: .9375rem; }
+  #aero-case { font-size: .96rem; }
+}
+@media (max-height: 460px) and (max-width: 600px) {
+  .case-toggle[aria-expanded="false"] svg { display: none; }
+  .case-links .repo { font-size: .9375rem; }
+}
 @media (max-width: 359px) and (orientation: portrait) {
   .hero::after {
     background: linear-gradient(0deg, var(--ink), #080705e6 14%, #080705b0 36%, #08070570 58%, transparent 68%);
@@ -222,4 +231,9 @@
   summary::after { background: none; content: "+"; line-height: .55; }
   details[open] summary::after { content: "−"; }
   nav [aria-current] { text-decoration: underline; }
+  .case-links button, .case-actions button { text-decoration: underline; }
+  .case-answer::before, #case-verdict[data-symbol="star"]::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
 }

@@ -301,7 +301,7 @@
       lift(open.querySelector("summary"),1.872,17);
       lift(open.querySelector(".project-content p"),1.938,13);
       lift(open.querySelector(".project-content ul"),1.974,11);
-      lift(open.querySelector(".repo"),2.004,10);
+      lift(open.querySelector(".case-links, .repo"),2.004,10);
       document.querySelectorAll(".projects details:not([open])").forEach((item,i)=>{
         lift(item,2.035+i*.045,14);
       });

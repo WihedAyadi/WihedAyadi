@@ -368,6 +368,80 @@ details[open] summary::after { background-size: 100% 1.65px, 1.65px 0; }
   text-decoration-thickness: 1px;
   text-decoration-color: #c69e5e;
 }
+
+/* Keep the case and the project summary in the same space. */
+.case-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  scroll-margin-block: calc(var(--header) + .5rem) 44px;
+}
+.case-body > div { grid-area: 1 / 1; }
+.case-intro[aria-hidden] { visibility: hidden; }
+.case-links, .case-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 clamp(1.5rem, 2.5vw, 2.5rem);
+  font-size: clamp(1rem, 1.12vw, 1.18rem);
+}
+.case-links button, .case-actions button, #case-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: .57em;
+}
+.case-links button, .case-actions button {
+  min-height: 44px;
+  font-weight: 525;
+  transition: color .22s;
+}
+.case-toggle, .case-next { color: var(--gold); }
+.case-toggle svg, .case-next svg { width: 1.1em; height: 1em; }
+.case-toggle[aria-expanded="true"] { flex-direction: row-reverse; }
+.case-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+#aero-case {
+  color: var(--body);
+  padding-bottom: .38rem;
+  font-size: clamp(1rem, 1.17vw, 1.25rem);
+}
+#case-file {
+  color: var(--gold);
+  font-size: .91em;
+  letter-spacing: .012em;
+}
+#case-file span { margin-right: .26em; }
+#aero-case h3 {
+  font: 435 1.38em/1.13 var(--display);
+  color: var(--paper);
+  letter-spacing: -.022em;
+  margin: .48em 0 .32em;
+  text-wrap: balance;
+}
+#aero-case [tabindex="-1"]:focus-visible { outline-offset: 1px; }
+#case-record { display: flex; flex-wrap: wrap; align-items: center; }
+#case-record span + span {
+  border-left: 1px solid #e9bf786e;
+  padding-left: .85em;
+  margin-left: .85em;
+  line-height: 1;
+}
+.case-actions { color: var(--paper); margin-top: .33rem; }
+.case-answer::before, .case-withhold::before, #case-verdict::before {
+  content: "";
+  width: .83em;
+  height: .83em;
+  flex: none;
+  color: var(--gold);
+}
+.case-answer::before, #case-verdict[data-symbol="star"]::before {
+  background: currentColor;
+  clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+}
+.case-withhold::before, #case-verdict[data-symbol="ring"]::before { border-radius: 50%; border: 1.5px solid; }
+@media (hover:hover) {
+  .case-toggle:hover, .case-next:hover { color: var(--paper); }
+  .case-actions .case-answer:hover, .case-actions .case-withhold:hover { color: var(--gold); }
+}
+
 /* Closing scene */
 .about {
   isolation: isolate;
