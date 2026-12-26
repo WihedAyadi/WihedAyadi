@@ -80,7 +80,7 @@
       this.seed=813;
       const rnd=()=>this.random();
       // Each droplet keeps its own position, depth and angular velocity.
-      this.spray=Array.from({length:205},(_,i)=>{
+      this.spray=Array.from({length:64},(_,i)=>{
         const v=rnd(), near=v**5, sign=i%2===0 ? 1 : -1;
         return {
           s:rnd()-.5, k:rnd(), v, offset:sign*(.01+.08*rnd()**2),
@@ -150,11 +150,19 @@
       return layer;
     }
 
-    // The horizon is on screen for an extra .32 seconds. The tangent of
-    // this clock at either end is one, so the attack and arrival run in sync.
+    // Real seconds to exposure time. The helmet insert holds for a fifth of a
+    // second. Run the blade at full speed and then stretch its last instant
+    // into the travelling ink stroke. Preserve the orbital camera's speed.
     time(elapsed) {
-      const t=elapsed-.48;
-      // A cubic Hermite curve with an even, nearly stationary midpoint.
+      if(elapsed<1.237) return elapsed-.48;
+      if(elapsed<1.448) return mix(.757,.801,ramp(1.237,1.448,elapsed));
+      if(elapsed<1.600) return .801+(elapsed-1.448);
+      if(elapsed<1.650) return mix(.953,.976,ramp(1.600,1.650,elapsed));
+      if(elapsed<1.710) return mix(.976,.992,ramp(1.650,1.710,elapsed));
+      if(elapsed<1.785) return mix(.992,1.014,ramp(1.710,1.785,elapsed));
+      if(elapsed<1.865) return mix(1.014,1.039,ramp(1.785,1.865,elapsed));
+      if(elapsed<2.110) return mix(1.039,1.2,ramp(1.865,2.110,elapsed));
+      const t=1.2+(elapsed-2.110);
       return t-.32*curve(1.26,1.82,t);
     }
 
@@ -248,57 +256,13 @@
       c.restore();
     }
 
-    line(t) {
-      const {c,angle:a,anchor:[ax,ay],span:d,unit:u}=this;
-      const show=1-curve(1.051,1.186,t);
-      const x=mix(-this.draw.guard,d*.67,curve(.953,1.039,t));
-      c.save();
-      c.translate(ax,ay); c.rotate(a);
-      // Write from the guard toward the tip, down and to the left. The
-      // return stroke above the guard only appears as the page tears.
-      c.scale(-1,1);
-      c.globalAlpha*=show;
-      const back=mix(-this.draw.guard*.933,-.72*d,curve(1.023,1.039,t));
-      c.beginPath();
-      c.rect(back,-d,d*1.55,d*2); c.clip();
-      c.beginPath();
-      c.moveTo(-.72*d,-.16*d);
-      // Rake the edge of the impression into the point of the blade.
-      for (let i=-40;i<=40;i++) {
-        const v=abs(i/40);
-        c.lineTo(x-(.31*v+.047*abs(sin(i*2.3))*sqrt(v))*d,i*d*.004);
-      }
-      c.lineTo(-.72*d,.16*d); c.closePath(); c.clip();
-      if(t>.987 && t<1.039) {
-        c.save(); c.globalAlpha*=curve(.987,1.016,t);
-        c.scale(-1,1);
-        c.drawImage(this.stroke,-this.stroke.width*.5,-this.stroke.height*.5);
-        c.restore();
-      }
-      c.globalCompositeOperation="lighter";
-      const strength=1-curve(.988,1.096,t);
-      const thick=u*(1.4+10*strength);
-      const streak=c.createLinearGradient(0,-thick*4.5,0,thick*4.5);
-      for(const [s,h] of [[0,"#e06d0000"],[.342,"#f794195e"],[.45,"#ffc430fc"],
-        [.477,"#ffffe3"],[.525,"#ffffef"],[.55,"#ffcc29ff"],[.658,"#ff74017d"],[1,"#e0820100"]]) {
-        streak.addColorStop(s,h);
-      }
-      c.fillStyle=streak;
-      c.fillRect(-d,-4.5*thick,d*2,9*thick);
-      c.restore();
-      const pulse=curve(.966,1.02,t)*(1-curve(1.026,1.211,t));
-      const radius=u*(29+95*pulse);
-      this.bloom(ax,ay,radius,pulse,d*.48,pulse*.62);
-      flare(c,ax,ay,radius,pulse,a,true);
-    }
-
     droplets(t) {
       const {c,angle:a,anchor:[ax,ay],span:d}=this;
       c.save();
       c.translate(ax,ay); c.rotate(a);
       const ux=cos(a), uy=sin(a);
       for(const v of this.spray) {
-        const birth=.977+.079*abs(v.s-.117)*1.59;
+        const birth=1.09+.079*abs(v.s-.117)*1.59;
         const age=ramp(birth,birth+.39+.62*v.k,t);
         if(age===0 || age>=1) continue;
         const x=(v.s+age*(v.k-.3)*.415)*d;
@@ -451,14 +415,15 @@
     paint(t) {
       const {c,w,h}=this;
       c.clearRect(0,0,w,h);
-      if(t<1.039) this.draw.paint(c,t);
+      if(t<1.039) {
+        if(t<.992 || t>=1.014) this.draw.paint(c,t);
+      }
       else {
         this.horizon(t);
         if(t<1.51) this.divide(t);
       }
-      this.shock.paint(c,t,this.angle,this.anchor);
-      if (t>=.953 && t<1.186) this.line(t);
-      if (t>.977 && t<2.061) this.droplets(t);
+      this.shock.paint(c,t,this.angle,this.anchor,this.draw);
+      if (t>1.09 && t<2.061) this.droplets(t);
     }
   }
   globalThis.Passage=Passage;
@@ -474,9 +439,9 @@
   const quiet=matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
   const save=navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType||"");
   const images={}, requested=new Set();
-  const keys=["openRefined","ready","strikeLong","ink","exitPose","windMax","armGoal","strikeLevel"];
+  const keys=["openRefined","ready","strikeLong","ink","exitPose","windMax","armGoal","strikeLevel","visor","windDeep"];
   const constrained=navigator.deviceMemory<=2 || navigator.hardwareConcurrency<=2;
-  const closeups=["openRefined","gripA","gripB","ready","strikeLong","ink"];
+  const closeups=["openRefined","visor","gripA","gripB","ready","strikeLong","ink"];
   const order=[...new Set([...closeups,...keys,...DrawScene.names])];
   let active=0, next=0, interested=false;
   function load(key) {

@@ -10,7 +10,7 @@
   const ease=(a,b,t)=>{ const u=ramp(a,b,t); return u*u*(3-2*u); };
   const pulse=(a,b,c,d,t)=>ease(a,b,t)*(1-ease(c,d,t));
 
-  // Seconds, exposure, then the guard and the mouth of the scabbard.
+  // Scene time, exposure, then the guard and the mouth of the scabbard.
   // After clearance, the second point follows the tip of the steel.
   const sheet=[
     [-.480,"openRefined"],[-.278,"gripA"],[-.202,"gripB"],[-.112,"ready"],
@@ -23,16 +23,20 @@
     [ .474,"halfB",    1259,478, 452,745],
     [ .528,"exitPose", 1340,416, 358,744],
     [ .580,"windLift", 1307,399, 302,721],
-    [ .635,"windMid",  1286,291, 204,482],
-    [ .687,"windNear", 1246,267, 112,277],
-    [ .743,"windMax",  1207,185, 133,  3],
-    [ .836,"strikeLevel",1272,275,37,278],
-    [ .887,"strikeStart",1237,342,11,557],
+    [ .627,"windMid",  1286,291, 204,482],
+    [ .667,"windNear", 1246,267, 112,277],
+    [ .709,"windMax",  1207,185, 133,  3],
+    [ .757,"visor"],
+    [ .801,"windDeep",1198,116,263,-450],
+    [ .848,"windStrike",1203,231,120,-152],
+    [ .880,"strikeLevel",1223,273,29,278],
+    [ .908,"strikeStart",1264,315,27,582],
     [ .932,"strikeLong",1261,376,53,925],
     [ .992,"ink",       1261,376,53,925]
   ];
 
   class DrawScene {
+    static sheet=sheet;
     static names=sheet.map(frame=>frame[1]);
     static needsWorld(w,h) { return w/h<1.61; }
 
@@ -75,32 +79,54 @@
       this.guard=hypot(gx-tx,gy-ty)*.36;
     }
 
-    // The close shot descends from the visor to the clasp. Open the frame
-    // as the hands separate. In portrait, cant the entire panel to let the
-    // sword cut diagonally through a much taller sky and foreground.
+    // Look down along the gauntlet. Follow the sword as it clears, then
+    // counter-roll and punch in on the visor. Every camera move transforms
+    // the entire painting together, including the clipped portrait panel.
     camera(t) {
       const {w,h,narrow:p,portrait}=this;
-      const pan=ease(-.515,-.11,t);
-      const grip=ease(-.13,.09,t);
-      const pull=ease(.075,.542,t);
-      const recoil=ease(.55,.792,t);
-      const drive=ease(.795,.932,t);
-      const roll=-p*(.032+.067*pan+.038*pull-.056*recoil+.15*drive);
+      const pan=ease(-.516,-.108,t), grip=ease(-.19,.092,t);
+      const lock=pulse(-.219,-.175,-.16,-.073,t);
+      const pull=ease(.087,.545,t);
+      const wind=ease(.523,.802,t);
+      const eye=t>=.757 && t<.801, down=t>=.801;
+      const shot=portrait && !eye;
+      let roll=.065-.117*pan+.052*pull-p*(.102+.068*pull);
+      let width=mix(mix(mix(1055,525,p),mix(887,651,p),pan)-48*grip+36*lock,mix(1667,1642,p),pull);
+      let height=mix(mix(815,538,pan),H,pull);
+      let aimX=mix(mix(890,819,pan)-23*grip+11*lock,838,pull)+69*sin(pull*PI);
+      let aimY=mix(mix(337,669,pan)+25*grip+19*lock,466,pull);
+      if(eye) {
+        const u=ramp(.757,.801,t), drift=1-(1-u)**3, drive=u**7;
+        roll=.084-.109*drift-.103*drive;
+        width=mix(1494,1120,drift)-265*drive;
+        aimX=mix(835,719,drift)-23*drive-p*(369-275*drift);
+        aimY=462+34*drift-42*drive;
+      } else if(down) {
+        const drive=ramp(.801,.932,t)**1.54;
+        roll=mix(.009+p*.062,-p*.231,drive)+.066*pulse(.801,.86,.865,.932,t);
+        width=mix(1222,mix(1667,1642,p),drive);
+        aimX=mix(982,817,drive);
+        aimY=mix(263,467,drive)+drive*.552*(H-min(H,width*h/w));
+      } else {
+        roll+=wind*(.112+.11*p);
+        width-=454*wind;
+        aimX+=127*wind;
+        aimY-=170*wind;
+      }
       const s=sin(roll), c=cos(roll);
-      const start=mix(1038,524,p), tight=mix(888,662,p)-32*grip;
-      const final=mix(1667,1642,p);
-      const coverage=mix(mix(start,tight,pan),final,pull)-57*(recoil-drive);
-      const width=min(coverage,portrait?W:H*w/h);
-      const height=min(H,portrait ? mix(mix(814,536,pan),H,pull) : width*h/w);
-      const scale=w/(width*c-height*abs(s));
-      const shift=6*sin(79*t)*pulse(-.135,-.1,-.065,.04,t);
-      const aimX=mix(mix(884,812,pan)+shift,817,pull)-46*(recoil-drive);
-      const aimY=mix(mix(347,670,pan)+23*grip-shift,467,pull)-170*(recoil-drive)+drive*(H-height)*.552;
+      // Constrain the corners of the rotated viewport, not just its centre.
+      width=min(width,W);
+      const scale=shot ? w/(width*c-height*abs(s))
+        : max(w/width,(w*c+h*abs(s))/W,(h*c+w*abs(s))/H);
+      if(!shot) {
+        width=(w*c+h*abs(s))/scale;
+        height=(h*c+w*abs(s))/scale;
+      }
       const cx=min(W-width*.5,max(width*.5,aimX));
       const cy=min(H-height*.5,max(height*.5,aimY));
       return {
         x:w*.5-scale*(cx*c-cy*s), y:h*.5-scale*(cx*s+cy*c),
-        angle:roll, scale, top:cy-height*.5, height
+        angle:roll, scale, top:cy-height*.5, height, panel:shot
       };
     }
 
@@ -140,6 +166,8 @@
         c.globalAlpha=.47*u*(1+sin(7*t+79*v));
         c.fillRect(q*w,y,(1+u)*unit,(1+u+rush*q*17)*unit);
       }
+      c.globalAlpha=.684*pulse(.376,.75,.905,.989,t);
+      c.fillStyle="#060408"; c.fillRect(0,0,w,h);
       c.restore();
     }
 
@@ -168,41 +196,104 @@
       c.restore();
     }
 
-    sweep(c,t) {
-      // Wind peels off the point in fine curved filaments. The moving
-      // front follows the four tip positions in the final downswing.
-      const weight=pulse(.806,.857,.931,.971,t);
-      if(!weight) return;
+    visor(c,t) {
+      const u=ramp(.757,.801,t);
+      const draw=ease(0,.621,u);
+      const ignite=pulse(.484,.727,.74,.991,u);
+      const charge=pulse(.129,.628,.78,1.13,u);
+      const gx=658, gy=481;
+      // The blade crosses the narrow, curved opening in the faceplate.
+      // Only light reflected inside that opening is visible at first.
       c.save();
-      c.globalCompositeOperation="lighter";
-      const lead=1003*ramp(.802,.951,t)**1.24;
-      for(let i=0;i<29;i++) {
-        const {q,u,v}=this.motes[i];
-        const y=lead-179*q;
-        const x=27+q*q*186;
-        const r=1.2+5*u*u;
-        const h=(111+489*v)*weight;
-        const cx=x+(y-436)**2*.00043;
-        const tx=x+(y-h-436)**2*.00043;
-        const mid=(cx+tx)*.5-h*h*.000215;
-        c.globalAlpha=(.12+.65*u*v)*weight;
-        c.fillStyle=i%6?"#fe9420":"#fff1a4";
+      const mask=c.createRadialGradient(gx,gy,42,gx,gy,731);
+      mask.addColorStop(0,"#07050363");
+      mask.addColorStop(.45,"#090408b3");
+      mask.addColorStop(1,"#030205ff");
+      c.globalAlpha=.16+.82*draw;
+      c.fillStyle=mask; c.fillRect(0,0,W,H);
+      c.globalAlpha=1;
+      c.save();
+      c.beginPath();
+      c.moveTo(311,653);
+      c.bezierCurveTo(556,472,714,459,950,331);
+      c.lineTo(793,458);
+      c.quadraticCurveTo(481,564,311,653);
+      c.clip();
+      const shineX=350+308*draw, shineY=gy-.402*(shineX-gx)+.000395*(shineX-gx)**2;
+      const a=-.374;
+      c.translate(shineX,shineY);
+      c.rotate(a);
+      this.glow(c,0,0,209+112*ignite,.83,.193);
+      this.glow(c,-3,-7,328,.82,.042);
+      c.transform(1,0,-.574,1,0,0);
+      const reflection=c.createLinearGradient(-82,0,104,0);
+      for(const [k,v] of [[0,"#7e170000"],[.38,"#ff8c1573"],[.42,"#ffce4c"],
+        [.45,"#fffae7"],[.48,"#fff9bf"],[.56,"#ff971578"],[1,"#ff750000"]]) {
+        reflection.addColorStop(k,v);
+      }
+      c.globalAlpha=1-ease(.63,.73,u);
+      c.fillStyle=reflection; c.fillRect(-82,-54,186,108);
+      c.restore();
+      this.glow(c,shineX,shineY,139,.61*(1-ease(.64,.86,u)));
+      // Spiral a few threads of gilding and ink back towards the slit.
+      c.translate(gx,gy);
+      for(let i=0;i<83;i++) {
+        const {u:k,q,v}=this.motes[i];
+        const dark=i<29, phase=ramp(.211*k,.52+.319*k,u);
+        if(phase>=1 || !phase) continue;
+        const angle=v*PI*2-.33*phase, s=sin(angle), b=cos(angle);
+        const r=25+(dark ? 165 : 0)+(912+395*q)*(1-phase)**1.48;
+        const end=r+(dark?979:73+292*q);
+        const f=dark ? 30+k*k*142 : .8+3.1*k**3;
+        const d=(end-r)*.13;
+        c.globalAlpha=(dark?.6:.83)*pulse(0,.37,.69,1,phase);
+        c.fillStyle=dark?"#030204":i%4 ? "#fdb456":"#fff5de";
         c.beginPath();
-        c.moveTo(cx,y);
-        c.quadraticCurveTo(mid-r,y-h*.5,tx,y-h);
-        c.quadraticCurveTo(mid+r,y-h*.5,cx,y);
+        c.moveTo(r*b,r*s);
+        c.quadraticCurveTo((r+d*1.5)*b-(d+f)*s,(r+d*1.5)*s+(d+f)*b,
+           end*b-(d)*s,end*s+(d)*b);
+        c.quadraticCurveTo((r+d*1.5)*b-(d-f)*s,(r+d*1.5)*s+(d-f)*b,r*b,r*s);
+        c.fill();
+      }
+      c.globalAlpha=1;
+      c.rotate(a);
+      // A single glint spreads along the gilded lip, then narrows to
+      // a thread stretched across the lens just before the camera cuts.
+      this.glow(c,0,0,288,charge,.3);
+      this.glow(c,0,0,861,ignite,.026);
+      this.glow(c,0,0,177,ignite);
+      c.fillStyle="#fffbe6";
+      c.globalAlpha=charge;
+      const span=468*charge+391*ignite;
+      const width=1.7+3.9*ignite;
+      c.beginPath();
+      c.moveTo(-span,0); c.lineTo(2,width);
+      c.lineTo(span,0); c.lineTo(-2,-width); c.fill();
+      if(ignite) {
+        c.globalAlpha=ignite;
+        c.rotate(.31);
+        const reach=229*ignite;
+        this.glow(c,0,0,814,ignite,.012);
+        c.beginPath();
+        for(let j=0;j<4;j++) {
+          c.moveTo(-19,0);
+          c.quadraticCurveTo(-2,-5,0,j%2?reach*1.78:reach*.65);
+          c.quadraticCurveTo(2,-5,19,0); c.rotate(PI*.5);
+        }
         c.fill();
       }
       c.restore();
     }
 
     light(c,t,frame) {
+      if(frame[1]==="visor") return this.visor(c,t);
+      if(t>=.801) return;
       const [,,gx,gy,tx,ty]=frame;
       const pulseAtGuard=pulse(-.205,-.155,-.109,.029,t);
       if(pulseAtGuard) this.flare(c,735,686,21,pulseAtGuard*.83,-.14);
       if(!gx) return;
       if(t<.816) this.sparks(c,t);
-      this.sweep(c,t);
+
       const theta=atan2(gy-ty,gx-tx);
       const spark=pulse(.115,.153,.472,.621,t);
       if(spark) {
@@ -221,16 +312,16 @@
     }
 
     paint(c,t,paper=false) {
-      const {w,h,unit,portrait}=this;
-      const {x,y,scale,angle,top,height}=this.camera(t);
+      const {unit}=this;
+      const {x,y,scale,angle,top,height,panel}=this.camera(t);
       const list=this.exposures;
       let i=list.length-1;
-      while(i>0 && list[i][0]>t) i--;
+      while(i>0 && list[i][0]>t+1e-8) i--;
       const frame=list[i];
-      if(portrait) this.world(c,t);
+      if(panel) this.world(c,t);
       c.save();
       c.translate(x,y); c.rotate(angle); c.scale(scale,scale);
-      if(portrait) {
+      if(panel) {
         const pad=unit/scale;
         for(const side of [-1,1]) {
           const y=side<0?top:top+height;
@@ -243,7 +334,7 @@
       if(plate) c.drawImage(plate,0,0,W,H);
       else {
         const bank=this.plates.lite;
-        const dx=(bank.naturalWidth||bank.width)/4, dy=(bank.naturalHeight||bank.height)/5;
+        const dx=(bank.naturalWidth||bank.width)/4, dy=(bank.naturalHeight||bank.height)/6;
         c.drawImage(bank,i%4*dx,Math.floor(i/4)*dy,dx,dy,0,0,W,H);
       }
       if(!paper) this.light(c,t,frame);
