@@ -285,8 +285,111 @@
       c.restore();
     }
 
+    // The moving edge is always the exact blade on this exposure.
+    // Sweep light back towards the guard and point on the previous one.
+    // Individual strands peel off the arc, drift and go out after impact.
+    wake(c,t,frame) {
+      const up=t<.757;
+      const [time,,gx,gy,tx,ty]=frame;
+      if(t<.627 || t>=.97 || !gx) return;
+      const index=sheet.indexOf(frame);
+      const [,,hx,hy,px,py]=sheet[index-1];
+      const theta=atan2(gy-ty,gx-tx), s=sin(theta), b=cos(theta);
+      const length=hypot(gx-tx,gy-ty);
+      const f=ramp(time,sheet[index+1][0],t);
+      const fall=ease(.932,.97,t);
+      const force=up?.21*pulse(.62,.671,.709,.767,t) : pulse(.808,.898,.934,.97,t);
+      const heat=up?force:pulse(.803,.875,.935,.969,t);
+      const slide=.07+.887*ramp(.805,.941,t)**1.35;
+      c.save();
+      if(!up) {
+        c.translate(gx,gy); c.rotate(theta);
+        this.glow(c,-length*slide,-7,234,heat,.35);
+        this.glow(c,-length*slide,-6,561,heat,.046);
+        c.rotate(-theta); c.translate(-gx,-gy);
+      }
+      if(!hx || !force) { c.restore(); return; }
+      const shrink=(1-.23*f)*(1-.28*fall);
+      const side=up?1:-1;
+      // Each contour is parametrised in blade-length and exposure units.
+      function at(q,v) {
+        const x=mix(gx,tx,q), y=mix(gy,ty,q);
+        const X=mix(hx,px,q), Y=mix(hy,py,q);
+        const pull=q*(up ? 32 : 76)*v*(v-1);
+        const edge=side*min(18,89*(1-q));
+        return [mix(x,X,v)+pull-edge*s,mix(y,Y,v)+edge*b];
+      }
+      c.globalCompositeOperation="lighter";
+      const distance=up?208:309*shrink;
+      const air=c.createLinearGradient(tx,ty,tx-side*s*distance,ty+side*b*distance);
+      for(const [u,color] of [[0,"#ffe69a"],[.04,"#ff9741d2"],[.164,"#f77c25a2"],
+        [.37,"#e9440d4a"],[1,"#e5380000"]]) air.addColorStop(u,color);
+      c.fillStyle=air;
+      const arc=(q,start,end,w=0)=>{
+        const [sx,sy]=at(q,start);
+        const [ex,ey]=at(q,end);
+        const [mx,my]=at(q,(start+end)*.5);
+        const cx=2*mx-(sx+ex)*.5, cy=2*my-(sy+ey)*.5;
+        const dx=w*(ey-sy)/max(1,hypot(ey-sy,ex-sx));
+        const dy=w*(sx-ex)/max(1,hypot(ey-sy,ex-sx));
+        c.quadraticCurveTo(cx+dx,cy+dy,ex,ey);
+        if(w) c.quadraticCurveTo(cx-dx,cy-dy,sx,sy);
+      };
+      c.globalAlpha=force*.32;
+      for(let i=0;i<3;i++) {
+        const depth=1.42+.34*i;
+        const k=.975+i*.012;
+        const start=.084+.081*i;
+        c.beginPath();
+        c.moveTo(...at(start,0));
+        c.lineTo(...at(.915,0)); c.lineTo(...at(k,0));
+        arc(k,0,depth*shrink);
+        c.bezierCurveTo(...at(.67-.21*i,(depth-.16)*shrink),...at(.32+.06*i,.14*shrink),...at(start,0));
+        c.fill();
+      }
+      c.globalCompositeOperation="source-over";
+      for(let i=0;i<84;i++) {
+        const {q,u,v}=this.motes[i];
+        const heavy=i<15;
+        const edge=i>=49;
+        if(i===15)c.globalCompositeOperation="lighter";
+        const extent=edge ? 1.017-.181*u*u : .971-.743*u*u;
+        const a=(v*v*.892+fall*.39+f*.16)*shrink;
+        const z=a+(.11+q*(edge ? 1.85 : 1.13))*shrink;
+        const thick=heavy?5+66*v*q : edge ? 1+19*u**3 : 1+7*v**4;
+        c.fillStyle=heavy ? "#0a0605":i%4 ? "#ff7c1f":"#ffecab";
+        c.globalAlpha=force*(heavy?.59:edge?.69:.58)*(.18+.82*v);
+        c.beginPath();
+        c.moveTo(...at(extent,a));
+        arc(extent,a,z,thick);
+        c.fill();
+      }
+      for(const k of [.997,.984,.968]) {
+        const rim=k>.99;
+        c.fillStyle=rim?"#fff7c7":"#ff9d2d";
+        c.globalAlpha=force*(rim?.83:.36);
+        c.beginPath();
+        c.moveTo(...at(k,0));
+        arc(k,0,(rim?1.89:1.05)*shrink,rim?7:27);
+        c.fill();
+      }
+      // The point is incandescent for only one exposure.
+      c.globalAlpha=heat;
+      c.translate(gx,gy); c.rotate(theta);
+      this.glow(c,-length*.629,side*11,length*.426,1,.068);
+      c.fillStyle="#fff3b2";
+      c.beginPath();
+      c.moveTo(-length,0);
+      c.lineTo(-length*.48,side*22);
+      c.lineTo(-length*.089,side*12);
+      c.lineTo(-length*.63,side*10);
+      c.fill();
+      c.restore();
+    }
+
     light(c,t,frame) {
       if(frame[1]==="visor") return this.visor(c,t);
+      if(t>=.627 && t<.97) this.wake(c,t,frame);
       if(t>=.801) return;
       const [,,gx,gy,tx,ty]=frame;
       const pulseAtGuard=pulse(-.205,-.155,-.109,.029,t);
