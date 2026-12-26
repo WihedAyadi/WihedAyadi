@@ -114,7 +114,7 @@
     // Join the effect at the current frame, never replay a missed attack.
     if (start > cue) {
       offset += (start-cue)*speed;
-      if (offset >= buffer.duration || (hold && start+.004 >= cue+hold)) return;
+      if (offset >= buffer.duration || (hold && start+.004 >= cue+hold+fade)) return;
     }
     const output = group?.bus || volume;
     const source = context.createBufferSource();
@@ -129,9 +129,12 @@
       panner.connect(output);
     } else gain.connect(output);
     gain.gain.setValueAtTime(0,start);
-    gain.gain.linearRampToValueAtTime(level,start+.004);
+    // A decoder stall can end during a sound's release. Rejoin that
+    // envelope at its current level instead of repeating the attack.
+    const attack = hold ? level*Math.min(1,(cue+hold+fade-start-.004)/fade) : level;
+    gain.gain.linearRampToValueAtTime(attack,start+.004);
     if (hold) {
-      gain.gain.setValueAtTime(level,cue+hold);
+      if (start+.004<cue+hold) gain.gain.setValueAtTime(level,cue+hold);
       gain.gain.linearRampToValueAtTime(0,cue+hold+fade);
       source.start(start,offset);
       source.stop(cue+hold+fade+.005);
@@ -161,14 +164,40 @@
     music.setTargetAtTime(musicLevel,now,.06);
   }
 
+  // The bed keeps running while a video buffers. Fade it back to the
+  // correct point on the original ducking curve when playback resumes.
+  const bedLevels = [[0,musicLevel],[1.676,musicLevel],[2.134,.087],[2.717,.087],
+    [3.096,.004],[3.427,.004],[4.071,.103],[4.992,musicLevel]];
+  function duck(now,position) {
+    const music = musicGain.gain;
+    music.cancelScheduledValues(now);
+    let from=position;
+    if (position>0) {
+      from+=.025;
+      let target=musicLevel;
+      for (let i=1;i<bedLevels.length;i++) {
+        const [end,b]=bedLevels[i];
+        if (end<from) continue;
+        const [start,a]=bedLevels[i-1];
+        target=a+(b-a)*(from-start)/(end-start);
+        break;
+      }
+      music.setValueAtTime(music.value,now);
+      music.linearRampToValueAtTime(target,now+.025);
+    }
+    for (const [at,value] of bedLevels) {
+      if (at>from) music.linearRampToValueAtTime(value,now+(at-position));
+    }
+  }
+
   let lastClick = -1, lastTurn = -1;
-  function play(cue) {
+  function play(cue,position=0) {
     if (!enabled || !context) return;
     const now=context.currentTime;
     switch (cue) {
       case "slash": {
         cancelSlash();
-        const group = {start:now, bus:context.createGain(), sources:new Set(), pending:0};
+        const group = {start:now-position, bus:context.createGain(), sources:new Set(), pending:0};
         slash = group;
         const hit = (name,...args) => {
           const ready = loading.get(name);
@@ -193,15 +222,7 @@
         hit("unlock",3.85544,.081,.377,.05,.5,1.03);
         if (!group.sources.size && !group.pending) { slash = null; break; }
         group.bus.connect(volume);
-        const music = musicGain.gain;
-        music.cancelScheduledValues(now);
-        music.setValueAtTime(musicLevel,now+1.676);
-        music.linearRampToValueAtTime(.087,now+2.134);
-        music.setValueAtTime(.087,now+2.717);
-        music.linearRampToValueAtTime(.004,now+3.096);
-        music.setValueAtTime(.004,now+3.427);
-        music.linearRampToValueAtTime(.103,now+4.071);
-        music.linearRampToValueAtTime(musicLevel,now+4.992);
+        duck(now,position);
         break;
       }
       case "open": note("open",0,.32,.65,.06,1.4); break;

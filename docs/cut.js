@@ -518,7 +518,7 @@
   const wide="./assets/passage.mp4", phone="./assets/passage-phone.mp4";
   const tablet="./assets/passage-tablet.mp4";
   const supported=document.createElement("video").canPlayType?.('video/mp4; codecs="avc1.64002A"');
-  let film=null, failed=false, timeout=0;
+  let film=null, failed=false, timeout=0, fallback=0, viewport;
   function source() {
     if(save || !supported || failed || quiet.matches) return;
     const ratio=document.documentElement.clientWidth/innerHeight;
@@ -571,11 +571,15 @@
       const dest=w<h ? {x:w*.5,y:h*.535,size:Math.round(w*.874*.98)}
         : {x:w*.717,y:h*.54,size:Math.round(min(w*.867*.535*1.065,h*.82))};
       this.recording={w,h,span,anchor,angle,dest};
+      this.c=screen.getContext("2d");
+      this.arrival=new Arrival({w:screen.width,c:this.c,unit:hypot(screen.width,screen.height)/1650});
+      this.fit();
+    }
+    fit() {
+      const {view,recording:{w,h}}=this;
       const sx=view.w/w, sy=view.h/h;
       const s=min(max(sx,sy),1.13*min(sx,sy));
       this.start={s,x:(view.w-w*s)/2,y:(view.h-h*s)/2};
-      this.c=screen.getContext("2d");
-      this.arrival=new Arrival({w:screen.width,c:this.c,unit:hypot(screen.width,screen.height)/1650});
       this.place(0);
     }
     place(q) {
@@ -682,7 +686,19 @@
   }
   quiet.addEventListener("change",preload);
   window.addEventListener("load",preload,{once:true});
-  window.addEventListener("resize",preload);
+  window.addEventListener("resize",()=>{
+    if(!ended) return preload();
+    if(!viewport) return;
+    const w=document.documentElement.clientWidth, h=innerHeight;
+    if(w===viewport.w && h===viewport.h) return;
+    // Mobile browser controls can retract when the cut scrolls to Work.
+    // Keep the active clip through height-only changes, but reselect the
+    // recording after a rotation or a major change to the page layout.
+    if(!film || w!==viewport.w || abs(h-viewport.h)>.25*viewport.h) return finish();
+    viewport.h=h;
+    screen.height=Math.round(h*viewport.scale);
+    if(scene && !scene.arrival.ready) scene.fit();
+  });
   preload();
   function land() {
     if (moved) return;
@@ -700,9 +716,10 @@
     if(scene?.video?.cancelVideoFrameCallback) scene.video.cancelVideoFrameCallback(frame);
     else cancelAnimationFrame(frame);
     clearTimeout(timeout);
+    clearTimeout(fallback);
     try { land(); } finally {
       scene?.arrival?.finish(natural===true);
-      if(natural!==true && scene) window.portfolioSound?.cancelSlash?.();
+      if(natural!==true && scene && !scene.waiting) window.portfolioSound?.cancelSlash?.();
       if(film) {
         const {video,layer}=film;
         video.onplaying=video.onended=video.onwaiting=video.onpause=null;
@@ -712,7 +729,7 @@
         video.pause();
         if(video.readyState && !video.error) video.currentTime=0;
       }
-      scene=null;
+      scene=viewport=null;
       screen.hidden=true;
       screen.width=screen.height=1;
       if(trigger) trigger.inert=false;
@@ -729,6 +746,7 @@
   }
   function render(now,decoded) {
     if(!scene) return;
+    if(scene.waiting) return queue();
     try {
       const elapsed=scene.video ? (decoded ? decoded.mediaTime+.5/fps : scene.video.currentTime)
         : max(0,(now-then)/1000);
@@ -751,18 +769,19 @@
     if(!box.width || !model) return;
     screen.width=Math.round(w*scale);
     screen.height=Math.round(h*scale);
-    return {x,y,w,h,size:box.width,scale,model};
+    return viewport={x,y,w,h,size:box.width,scale,model};
   }
   function begin() {
     document.body.classList.replace("preparing","cutting");
-    window.portfolioSound?.play("slash");
+    window.portfolioSound?.play("slash",scene.video?.currentTime || 0);
     lastFrame=then=performance.now();
     queue();
   }
-  function unavailable() {
-    failed=true;
+  function unavailable(permanent=true) {
+    failed=permanent;
     if(scene) return finish();
     clearTimeout(timeout);
+    clearTimeout(fallback);
     removeFilm();
     preload();
     waitForCels();
@@ -772,12 +791,34 @@
     const view=prepare();
     if(!view) return finish();
     const done=ended;
-    const fail=()=>{if(ended===done && film?.video===video) unavailable();};
-    video.onplaying=()=>{
+    const active=()=>ended===done && film?.video===video;
+    const fail=()=>{if(active()) unavailable();};
+    // Wait for an actual lack of progress, not a wall-clock deadline.
+    // Decoders under load can signal waiting even for fully local files.
+    function watch() {
       clearTimeout(timeout);
+      const last=video.currentTime;
+      timeout=setTimeout(()=>{
+        if(!active()) return;
+        if(video.ended || video.currentTime>=duration) return finish(true);
+        if(video.currentTime<=last) return finish();
+        if(scene.waiting && video.readyState>=3) resume();
+        watch();
+      },2500);
+    }
+    function resume() {
+      scene.waiting=false;
+      window.portfolioSound?.play("slash",video.currentTime);
+      for(const animation of scene.arrival.animations) animation.play?.();
+    }
+    video.onplaying=()=>{
+      clearTimeout(fallback);
       if(!video.videoWidth || !video.videoHeight) return fail();
-      timeout=setTimeout(fail,1000*(duration-video.currentTime)+300);
-      if(scene) return;
+      watch();
+      if(scene) {
+        if(scene.waiting) resume();
+        return;
+      }
       try {
         scene=new Film(film,view);
         begin();
@@ -788,13 +829,19 @@
     // trap focus behind an inert hero.
     video.onpause=()=>{if(video.paused && !video.ended && scene) finish();};
     video.onwaiting=()=>{
-      if(!scene) return;
-      clearTimeout(timeout);
-      timeout=setTimeout(fail,150);
+      if(!scene || scene.waiting || video.readyState>=3) return;
+      scene.waiting=true;
+      window.portfolioSound?.cancelSlash?.();
+      for(const animation of scene.arrival.animations) animation.pause?.();
+      watch();
     };
     layer.hidden=false;
-    if(video.readyState<3 && !requested.has("lite")) load("lite");
-    timeout=setTimeout(fail,1000);
+    // Avoid competing with the decoder for CPU and bandwidth on fast
+    // starts. On a slow connection warm the strip while the film loads.
+    if(video.readyState<3 && !requested.has("lite")) {
+      fallback=setTimeout(()=>{if(active() && !scene) load("lite");},450);
+    }
+    timeout=setTimeout(()=>{if(active()) unavailable(false);},2250);
     // Invoke play in the original click. Audio starts on "playing" only,
     // after the decoder actually has frames to present.
     try { video.play()?.catch(fail); } catch { fail(); }
@@ -841,7 +888,6 @@
   });
   document.addEventListener("visibilitychange",()=>{ if(document.hidden) finish(); });
   window.addEventListener("pagehide",finish);
-  window.addEventListener("resize",finish);
   screen.addEventListener("pointerdown",finish);
   window.swordCut={start,finish};
 })();
