@@ -39,8 +39,8 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const contrast = matchMedia("(forced-colors: active)");
   let scene, silhouette, field, frame, scale, left, top;
-  let time = 0, phase = 0, last = 0, next = 0, flash = -10, entered = false;
-  let paused = false, visible = false;
+  let time = 0, phase = 0, last = null, flash = -10, entered = false;
+  let paused = false, visible = false, painted = false, resizePending = false;
   const pointer = {x: 0, y: 0, tx: 0, ty: 0, level: 0, active: false};
 
   function surface(w, h) {
@@ -286,13 +286,12 @@
     g.restore();
     sweep((t - 1) / 1.75);
     reflections(t, energy);
+    painted = true;
   }
 
   function tick(stamp) {
     frame = requestAnimationFrame(tick);
-    if (stamp < next - 2) return;
-    const dt = last ? Math.min((stamp - last) * .001, .08) : 0;
-    next = Math.max(next + 1000 / 30, stamp + 17);
+    const dt = last === null ? 0 : Math.min((stamp - last) * .001, .08);
     last = stamp;
     time += dt;
     paint(dt);
@@ -300,13 +299,20 @@
 
   function sync() {
     if (frame) cancelAnimationFrame(frame);
-    frame = last = next = 0;
+    frame = 0;
+    last = null;
     if (!scene || !visible || document.hidden || contrast.matches) return;
     if (!paused && !reduced.matches) frame = requestAnimationFrame(tick);
-    else paint(0);
+    else if (!painted) paint(0);
   }
 
   function measure() {
+    // The cut temporarily locks the hero and can change its layout.
+    if (hero.inert) {
+      resizePending = true;
+      return;
+    }
+    resizePending = false;
     if (!art.naturalWidth) return;
     const rect = canvas.getBoundingClientRect();
     const box = art.getBoundingClientRect();
@@ -329,6 +335,7 @@
     const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2200000 / (rect.width * rect.height)));
     canvas.width = Math.round(rect.width * ratio);
     canvas.height = Math.round(rect.height * ratio);
+    painted = false;
     const rx = canvas.width / rect.width, ry = canvas.height / rect.height;
     g.setTransform(rx * scale, 0, 0, ry * scale, rx * left, ry * top);
     // Apply the same clipping as object-fit, also when the crop is letterboxed.
@@ -372,7 +379,11 @@
   window.heroAura = {
     pulse,
     get paused() { return paused; },
-    setPaused(value) { paused = Boolean(value); sync(); }
+    setPaused(value) {
+      paused = Boolean(value);
+      if (resizePending && !hero.inert) measure();
+      else sync();
+    }
   };
   if (window.IntersectionObserver) {
     new IntersectionObserver(([entry]) => {

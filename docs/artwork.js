@@ -93,54 +93,89 @@
       "Select a project to reveal its model"]
   ];
   let model, paused=false, visible=false, moving=false;
-  let mode=0, handle=0, last=0, quality=1, failures=0;
+  let mode=0, handle=0, last=null, quality=1, pressure=0, dirty=true, needsFit=true;
   let grip=null, momentum=0;
   const rack=document.querySelector(".work-inner");
 
-  function resize() {
+  function fitCanvas() {
+    if (!needsFit) return;
+    needsFit=false;
     const width=canvas.clientWidth;
     if (!width) return;
-    const target=Math.min(1152, Math.round(width*Math.min(2,window.devicePixelRatio || 1)));
-    if (canvas.width !== target) canvas.width=canvas.height=target;
-    if (visible) draw();
+    const target=Math.min(quality===1 ? 1152 : 640, Math.round(width*Math.min(2,window.devicePixelRatio || 1)));
+    if (canvas.width !== target) {
+      canvas.width=canvas.height=target;
+      dirty=true;
+    }
   }
 
-  function draw() {
+  function ensureModel() {
     if(!model) model=new Atlas(canvas);
     if(model.mode!==mode) model.select(mode,true);
+  }
+
+  function drawStill() {
+    fitCanvas();
+    ensureModel();
+    if(model.delta < 1) {
+      model.settle();
+      dirty=true;
+    }
+    if (!dirty) return;
     model.draw(quality);
+    dirty=false;
   }
 
   function isStill() {
     return paused || reduced.matches || moving;
   }
 
+  function canDraw() {
+    return visible && !moving && !document.hidden && !forced.matches;
+  }
+
   function animate(now) {
     handle=requestAnimationFrame(animate);
-    const dt=last===0 ? 0 : Math.min(.065,(now-last)/1000);
-    if (last && dt < (grip ? .014 : .031)) return;
+    const dt=last===null ? 0 : Math.min(.065,(now-last)/1000);
     last=now;
-    if (!model) model=new Atlas(canvas);
-    if(model.mode!==mode) model.select(mode,true);
+    fitCanvas();
+    ensureModel();
     if(!grip && Math.abs(momentum)>.002) {
-      model.gripX+=momentum*dt;
-      momentum*=Math.exp(-dt*6);
+      const decay=Math.exp(-dt*6);
+      model.gripX+=momentum*(1-decay)/6;
+      momentum*=decay;
     }
     const start=performance.now();
     model.step(grip ? 0 : dt);
-    draw();
-    if (quality===1 && performance.now()-start>23 && ++failures>3) quality=.5;
+    model.draw(quality);
+    dirty=false;
+
+    // Keep presenting on every refresh. Reduce the work only after repeated
+    // misses, and require sustained headroom before restoring fine detail.
+    const cost=performance.now()-start;
+    if (quality===1) pressure=cost>13 || dt>.021 ? pressure+3 : Math.max(0,pressure-1);
+    else pressure=cost<6 && dt<.019 ? pressure+1 : 0;
+    if (pressure >= (quality===1 ? 18 : 180)) {
+      quality=quality===1 ? .5 : 1;
+      pressure=0;
+      needsFit=true;
+    }
+  }
+
+  function resize() {
+    needsFit=true;
+    if (canDraw() && isStill()) drawStill();
   }
 
   function sync() {
     cancelAnimationFrame(handle);
-    last=0;
-    if (!visible || document.hidden || forced.matches) return;
-    resize();
+    last=null;
+    pressure=0;
+    if (!canDraw()) return;
+    needsFit=true;
     if (isStill()) {
       momentum=0;
-      if(model && model.delta < 1) model.step(1);
-      draw();
+      drawStill();
     } else handle=requestAnimationFrame(animate);
   }
 
@@ -159,6 +194,7 @@
     const next = index<0 ? 3 : index;
     if (mode===next) return;
     mode=next;
+    dirty=true;
     grip=null;
     momentum=0;
     if(model) model.select(mode,isStill() || !visible);
@@ -166,6 +202,7 @@
     canvas.setAttribute("aria-label",label);
     key.textContent=caption;
     if (small.matches) place();
+    else resize();
     if (changedByVisitor) {
       window.portfolioSound?.play("select");
       if (index>=0) {
@@ -177,7 +214,6 @@
       }
     }
     changedByVisitor=false;
-    if (visible && isStill()) draw();
   }
 
   for (const project of projects) {
@@ -192,15 +228,16 @@
   }
 
   function rotate(dx,dy) {
-    if(!model) return;
+    if(!model || moving) return;
     model.gripX += dx;
     model.gripY = Math.min(1.35,Math.max(-1.35,model.gripY+dy));
     model.setCamera();
-    if (isStill()) draw();
+    dirty=true;
+    if (canDraw() && isStill()) drawStill();
   }
 
   canvas.addEventListener("pointerdown",event => {
-    if(!event.isPrimary || event.button!==0) return;
+    if(moving || !event.isPrimary || event.button!==0) return;
     canvas.setPointerCapture(event.pointerId);
     grip={ x:event.clientX, y:event.clientY, time:event.timeStamp, id:event.pointerId };
     momentum=0;
@@ -224,6 +261,7 @@
   }
   for(const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,release);
   canvas.addEventListener("keydown",event => {
+    if (moving) return;
     const deltas={ArrowLeft:[-.23,0],ArrowRight:[.23,0],ArrowUp:[0,-.16],ArrowDown:[0,.16]};
     const delta=deltas[event.key];
     if (delta) {
@@ -256,6 +294,8 @@
     setPaused(value) { paused=value; sync(); },
     prepare() {
       moving=true;
+      sync();
+      momentum=0;
       resetCases();
       const previous=changedByVisitor;
       changedByVisitor=false;
@@ -265,8 +305,10 @@
         update();
       }
       changedByVisitor=previous;
-      resize();
-      draw();
+      // The cut samples this canvas through the entire landing. Keep the
+      // backing store unchanged until reveal(), even when observers fire.
+      needsFit=true;
+      drawStill();
       return model;
     },
     reveal() { moving=false; sync(); }

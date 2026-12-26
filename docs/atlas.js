@@ -184,6 +184,13 @@
       ];
     }
 
+    // Resolve an interrupted morph without advancing the animation clock.
+    settle() {
+      this.delta=1;
+      this.xyz.set(this.models[this.mode]);
+      this.setCamera();
+    }
+
     step(dt) {
       this.time += dt;
       if (this.delta < 1) {
@@ -288,12 +295,14 @@
       c.globalCompositeOperation="lighter";
       const R=this.radius;
       this.glow(5,20,490,.083);
+      c.fillStyle=gold(1);
       for(const [x,y,b,a] of this.stars) {
         const s=.66+b*1.53;
         const rad=clamp((1.7-hypot(x,y))*4);
-        c.fillStyle=gold(b*rad*(.46+.245*sin(t+a*55+y))+.03);
+        c.globalAlpha=b*rad*(.46+.245*sin(t+a*55+y))+.03;
         c.fillRect(x*R+3*sin(t*.31+a), y*R-2*cos(t*.3+y),s,s);
       }
+      c.globalAlpha=1;
       this.frame();
       const fade = ease(clamp((this.delta-.45)*1.82));
       if(this.mode===0) this.globeBack(fade);
