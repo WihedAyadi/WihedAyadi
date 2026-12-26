@@ -443,6 +443,7 @@
   const constrained=navigator.deviceMemory<=2 || navigator.hardwareConcurrency<=2;
   const closeups=["openRefined","visor","gripA","gripB","ready","strikeLong","ink"];
   const order=[...new Set([...closeups,...keys,...DrawScene.names])];
+  if(!save && !constrained) order.splice(2,0,"brushwork");
   let active=0, next=0, interested=false;
   function load(key) {
     requested.add(key);
