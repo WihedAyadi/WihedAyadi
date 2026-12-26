@@ -1,4 +1,11 @@
-![Wihed Ayadi in ivory lettering beside a knight beneath a gold celestial dial](./profile/wihed-ayadi.jpg)
+<p>
+  <a href="https://raw.githubusercontent.com/WihedAyadi/WihedAyadi/main/profile/wihed-ayadi.webp?replay=1" title="Watch the knight draw his sword">
+    <picture>
+      <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="./profile/wihed-ayadi.webp">
+      <img src="./profile/wihed-ayadi.jpg" alt="Wihed Ayadi beside a knight under a golden dial. Watch the knight draw his sword." width="100%">
+    </picture>
+  </a>
+</p>
 
 I’m **Wihed Ayadi**, a developer with an engineering degree. I wrote my master’s thesis in industrial engineering.
 
