@@ -27,6 +27,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; scrollbar-color: #685438 var(--ink); }
+html:has(#work:target) { scroll-behavior: auto; }
 body {
   min-width: 0;
   margin: 0;
@@ -235,6 +236,7 @@ h1 img { width: 100%; height: auto; }
   white-space: nowrap;
 }
 .primary {
+  --glow: 0 6px 36px #e4a54136, inset 0 1px 0 #fff4d3;
   min-height: 3.06em;
   font-weight: 685;
   gap: .8em;
@@ -434,10 +436,12 @@ dialog::backdrop { background: #040301bd; backdrop-filter: blur(9px); }
   .mark:hover { transform: translateY(-2px); filter: brightness(1.2) drop-shadow(0 0 12px #f6c37545); }
   nav a:hover, .play:hover, .repo:hover, .profile:hover, .signature:hover, summary:hover, .speaker:hover { color: var(--gold); }
   .github-button:hover { background-color: #efc88017; border-color: var(--gold); }
-  .primary:hover { box-shadow: 0 6px 36px #e4a54136, inset 0 1px 0 #fff4d3; transform: translateY(-2px); }
+  .primary:hover { box-shadow: var(--glow); transform: translateY(-2px); }
   .primary:hover svg { transform: rotate(90deg); }
   .play:hover svg { transform: rotate(-9deg) scale(1.05); }
   .scroll-hint:hover span::before { transform: translateY(6px); }
   .close:hover { background: #f1c47718; }
 }
+.primary:focus-visible { box-shadow: var(--glow); transform: translateY(-2px); }
+.primary:focus-visible svg { transform: rotate(90deg); }
 .primary:active, .play:active { transform: translateY(1px); }

@@ -167,7 +167,7 @@
       font-size: clamp(12px, 3.7vw, 14px);
     }
     @media (hover: hover) { .actions button:enabled:hover {color: var(--gold)} }
-    @media (max-height: 560px) {
+    @media (max-height: 600px) {
       h2 {font-size: 25px}
       p {margin-top: 6px; font-size: 13px}
       .actions {margin-top: 5px; padding-top: 2px}
@@ -208,7 +208,7 @@
       const root = this.attachShadow({ mode: 'open' })
       root.innerHTML = `
         <style>${style}</style>
-        <h2>Celestial lock</h2>
+        <h2>Celestial Lock</h2>
         <p id="rules"></p>
         <div class="board" role="group" aria-label="Rings" aria-describedby="rules">
           ${radii.map((r, i) => `<button type="button" class="turn t${i}" style="width:${(r + 20) / 160 * 100}%;height:${(r + 20) / 160 * 100}%"></button>`).join('')}
@@ -244,7 +244,7 @@
         if (!count && root.activeElement === undo) turns[0].focus({preventScroll:true})
         undo.disabled = count === 0
         hint.disabled = won
-        get('h2').textContent = won ? 'Perfect alignment' : 'Celestial lock'
+        get('h2').textContent = won ? 'Perfect alignment' : 'Celestial Lock'
         get('#rules').textContent = won
           ? 'One hour gained, one lost. The sum of the three positions always stays a multiple of twelve.'
           : 'Align all three gems at 12 o’clock. Choose a ring to move its gem one hour forward and the next one back.'

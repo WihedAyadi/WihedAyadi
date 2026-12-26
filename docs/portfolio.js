@@ -92,8 +92,8 @@
     return !stopped && !motion.matches && !forcedColors.matches;
   }
 
-  // Ordinary anchor navigation remains available even if a drawing API fails.
-  for (const link of document.querySelectorAll('a[href="#work"]:not(.skip)')) {
+  // Only the hero invites the transition. Navigation and skip links stay native.
+  for (const link of document.querySelectorAll('.hero a[href="#work"]')) {
     link.addEventListener("click", event => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey ||
           event.altKey || event.button || cutting || !canAnimate() || !window.swordCut ||

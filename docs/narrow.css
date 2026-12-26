@@ -182,8 +182,14 @@
   .actions .play, .primary { font-size: .92rem; }
   .primary { padding-inline: .82em; }
   .eyebrow { font-size: .75rem; letter-spacing: .18em; }
+  .catalog h2 { font-size: min(3.3rem, 15vw); }
   .signature { gap: .5em; }
   .signature, .profile { font-size: .856rem; }
+}
+@media (max-width: 359px) and (orientation: portrait) {
+  .hero::after {
+    background: linear-gradient(0deg, var(--ink), #080705e6 14%, #080705b0 36%, #08070570 58%, transparent 68%);
+  }
 }
 @media (max-height: 680px) and (orientation: landscape) {
   :root { --header: 4.375rem; }

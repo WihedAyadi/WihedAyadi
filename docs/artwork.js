@@ -6,14 +6,19 @@
   if (!window.Atlas || !window.landMask || !canvas.getContext("2d")) return;
 
   const projects = [...document.querySelectorAll(".projects details")];
-  const small = matchMedia("(max-width: 705px)");
+  // Short, wide phones have room for the gallery beside the catalog.
+  const small = matchMedia("(max-width: 705px) and (min-height: 461px), (max-width: 529px)");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const forced = matchMedia("(forced-colors: active)");
+  const key = frame.querySelector(".model-key");
   const descriptions = [
-    canvas.getAttribute("aria-label"),
-    "Nine clusters of light, one per Business Model Canvas category. Three examples vote together.",
-    "A scanning plane travels through a three-dimensional grid, lighting each node as it passes.",
-    "An orbit of stars. Select a project to reveal its model."
+    [canvas.getAttribute("aria-label"), key.textContent],
+    ["Nine clusters of light, one per Business Model Canvas category. Three examples vote together.",
+      "Three votes pick one of nine categories"],
+    ["A scanning plane lights up a grid of stars. Each star represents a project check.",
+      "Each star represents a project check"],
+    ["An orbit of stars. Select a project to reveal its model.",
+      "Select a project to reveal its model"]
   ];
   let model, paused=false, visible=false, moving=false;
   let mode=0, handle=0, last=0, quality=1, failures=0;
@@ -85,7 +90,9 @@
     grip=null;
     momentum=0;
     if(model) model.select(mode,isStill() || !visible);
-    canvas.setAttribute("aria-label",descriptions[mode]);
+    const [label, caption] = descriptions[mode];
+    canvas.setAttribute("aria-label",label);
+    key.textContent=caption;
     if (small.matches) place();
     if (changedByVisitor) {
       window.portfolioSound?.play("select");
