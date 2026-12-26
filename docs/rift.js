@@ -187,10 +187,9 @@
     background(c,t,x,y,r,a) {
       const alpha=envelope(1.073,1.275,1.508,1.66,t);
       if (alpha<.002) return;
-      const {unit,narrow:p,mats:{gas,star,moon,dawn}}=this;
+      const {unit,mats:{gas,dawn}}=this;
       const R=r/unit;
       const orbit=curve(1.11,1.73,t);
-      const rise=curve(1.147,1.54,t);
       c.save();
       c.translate(x,y);
       c.rotate(a);
@@ -211,6 +210,40 @@
       c.globalAlpha=alpha*.46;
       c.drawImage(gas,-1234+244*orbit,-300+82*orbit,1080,412);
       c.restore();
+      // Light through the low atmosphere. Vary the width of adjacent shafts
+      // so the luminous fan reads as a single moving volume.
+      c.globalCompositeOperation="lighter";
+      c.globalAlpha=alpha*(1-orbit*.72)*.83;
+      c.rotate(.13*(orbit-.5));
+      c.drawImage(dawn,-515,-515,1030,515);
+      c.restore();
+
+      c.save();
+      c.beginPath(); c.arc(0,R,R,0,TAU); c.clip();
+      c.globalCompositeOperation="lighter";
+      c.globalAlpha=alpha*.39;
+      const s=1-.27*orbit;
+      c.drawImage(gas,-1410*s+118*orbit,-40,2070*s,249*s);
+      c.restore();
+      c.restore();
+    }
+
+    starfield(c,t,x,y,r,a) {
+      const alpha=envelope(1.073,1.275,1.508,1.66,t);
+      if (alpha<.002) return;
+      const {unit,narrow:p,mats:{star,moon}}=this;
+      const R=r/unit;
+      const orbit=curve(1.11,1.73,t);
+      const rise=curve(1.147,1.54,t);
+      c.save();
+      c.translate(x,y);
+      c.rotate(a);
+      c.scale(unit,unit);
+      c.beginPath();
+      c.rect(-1200,-1200,2400,2400);
+      c.arc(0,R,R,0,TAU,true);
+      c.clip("evenodd");
+      c.globalCompositeOperation="lighter";
       c.fillStyle="#ffe9bf";
       const ca=cos(a)*unit, sa=sin(a)*unit;
       for(const s of this.stars) {
@@ -239,21 +272,6 @@
       sparkle(c,.736*size,-.145*size,star,27,alpha*.71);
       c.restore();
 
-      // Light through the low atmosphere. Vary the width of adjacent shafts
-      // so the luminous fan reads as a single moving volume.
-      c.globalCompositeOperation="lighter";
-      c.globalAlpha=alpha*(1-orbit*.72)*.83;
-      c.rotate(.13*(orbit-.5));
-      c.drawImage(dawn,-515,-515,1030,515);
-      c.restore();
-
-      c.save();
-      c.beginPath(); c.arc(0,R,R,0,TAU); c.clip();
-      c.globalCompositeOperation="lighter";
-      c.globalAlpha=alpha*.39;
-      const s=1-.27*orbit;
-      c.drawImage(gas,-1410*s+118*orbit,-40,2070*s,249*s);
-      c.restore();
       c.restore();
     }
 

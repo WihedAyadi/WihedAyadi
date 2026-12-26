@@ -262,6 +262,7 @@
     constructor(scene) {
       tail?.();
       this.c=scene.c;
+      this.width=scene.w;
       this.unit=scene.unit;
       this.animations=[];
       this.ready=false;
@@ -273,7 +274,7 @@
       const open=document.querySelector(".projects details[open]");
       if(!open) return;
       const box=open.getBoundingClientRect();
-      const scale=this.c.canvas.width/document.documentElement.clientWidth;
+      const scale=this.width/document.documentElement.clientWidth;
       if(box.width) this.rule={
         x:box.left*scale, y:(box.top+.5)*scale, width:box.width*scale,
         phone:!!open.querySelector(".gallery")

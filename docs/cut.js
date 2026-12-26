@@ -29,9 +29,9 @@
     c.restore();
   }
 
-  function flare(c,x,y,r,level,tilt=0) {
+  function flare(c,x,y,r,level,tilt=0,baked=false) {
     if(level<=.001) return;
-    glow(c,x,y,r*3.25,.94*level);
+    if(!baked) glow(c,x,y,r*3.25,.94*level);
     glow(c,x,y,r*8,.62*level,.025);
     c.save();
     c.globalAlpha*=clamp(level);
@@ -64,6 +64,7 @@
       this.c=canvas.getContext("2d");
       this.w=canvas.width;
       this.h=canvas.height;
+      this.slowFrames=0;
       this.span=hypot(this.w,this.h);
       this.unit=this.span/1650;
       this.dest=destination;
@@ -157,7 +158,21 @@
       return t-.32*curve(1.26,1.82,t);
     }
 
-    plate(opacity) {
+    // Keep the original projection and clock. After repeated missed frames,
+    // reduce the raster size once while the cut is in motion.
+    adjustResolution(t,delta) {
+      const {canvas,w,h}=this, budget=1080000;
+      if(this.scaled || w*h<=budget || t>=1.51) return;
+      this.slowFrames=delta>37 ? this.slowFrames+1 : max(0,this.slowFrames-1);
+      if(this.slowFrames<3 || t<.94) return;
+      const scale=sqrt(budget/(w*h));
+      canvas.width=Math.round(w*scale);
+      canvas.height=Math.round(h*scale);
+      this.c.scale(canvas.width/w,canvas.height/h);
+      this.scaled=true;
+    }
+
+    plate(opacity,patch) {
       const c=this.c;
       if(opacity<=0) return;
       if(!this.paper) {
@@ -166,7 +181,8 @@
       }
       c.save();
       c.globalAlpha*=opacity;
-      c.drawImage(this.paper,0,0);
+      if(patch) c.drawImage(this.paper,...patch,...patch);
+      else c.drawImage(this.paper,0,0);
       c.restore();
     }
 
@@ -199,6 +215,7 @@
       }
 
       // Give the splinters the colour of the actual patch they detached from.
+      const ux=cos(a), uy=sin(a);
       for (const p of this.splinters) {
         const q=ramp(1.046+p.k*.053,1.58+p.v*.23,t);
         if(q<=0 || q>=1) continue;
@@ -207,6 +224,9 @@
         const dx=(.12+p.v*.28)*d*q*z*Math.sign(p.s);
         const dy=p.side*(.23+p.k*.21)*d*q*q*z;
         const f=1+.92*q*z;
+        const cx=ax+(x+dx)*ux-dy*uy, cy=ay+(x+dx)*uy+dy*ux;
+        const reach=f*(p.len*.72+p.thick)+2*u;
+        if(q>=.84 || cx < -reach || cy < -reach || cx>this.w+reach || cy>this.h+reach) continue;
         c.save();
         c.globalAlpha=1-curve(.18,.84,q);
         c.translate(x+dx,dy);
@@ -220,7 +240,9 @@
         c.clip();
         c.translate(-x,-y);
         c.rotate(-a); c.translate(-ax,-ay);
-        this.plate(.9);
+        // Bound each sample around the splinter's original place on the seam.
+        const radius=Math.ceil(.72*p.len+p.thick+2);
+        this.plate(.9,[Math.floor(ax+x*ux)-radius,Math.floor(ay+x*uy)-radius,2*radius,2*radius]);
         c.restore();
       }
       c.restore();
@@ -265,24 +287,29 @@
       c.fillRect(-d,-4.5*thick,d*2,9*thick);
       c.restore();
       const pulse=curve(.966,1.02,t)*(1-curve(1.026,1.211,t));
-      flare(c,ax,ay,u*(29+95*pulse),pulse,a);
-      glow(c,ax,ay,d*.48,pulse*.62);
+      const radius=u*(29+95*pulse);
+      this.bloom(ax,ay,radius,pulse,d*.48,pulse*.62);
+      flare(c,ax,ay,radius,pulse,a,true);
     }
 
     droplets(t) {
       const {c,angle:a,anchor:[ax,ay],span:d}=this;
       c.save();
       c.translate(ax,ay); c.rotate(a);
+      const ux=cos(a), uy=sin(a);
       for(const v of this.spray) {
         const birth=.977+.079*abs(v.s-.117)*1.59;
         const age=ramp(birth,birth+.39+.62*v.k,t);
         if(age===0 || age>=1) continue;
         const x=(v.s+age*(v.k-.3)*.415)*d;
         const y=(v.offset+age*v.speed+age**2*.068)*d;
+        const s=v.size*(.45+.26*v.k+age*v.v);
+        const cx=ax+x*ux-y*uy, cy=ay+x*uy+y*ux;
+        const reach=(v.gold && v.k>.9 ? 27 : 9)*s+1;
+        if(cx < -reach || cy < -reach || cx>this.w+reach || cy>this.h+reach) continue;
         c.save();
         c.translate(x,y);
         c.rotate(atan2(v.speed,v.k-.3)+v.spin*age);
-        const s=v.size*(.45+.26*v.k+age*v.v);
         c.globalAlpha=(1-curve(.51,1,age))*(.6+.4*v.v);
         c.fillStyle=v.gold ? "#ffc45d" : "#090502";
         if (v.gold && v.k>.9) flare(c,0,0,s*3.3,.9);
@@ -301,9 +328,6 @@
       const level=curve(1.106,1.51,t);
       const leave=curve(1.41,2.005,t);
       const alpha=1-curve(1.528,2.087,t);
-      c.fillStyle="rgba(8,7,5,"+alpha+")";
-      c.fillRect(0,0,w,h);
-
       // The original tangent becomes the upper limb of a sphere. Track the
       // same point even while the camera rolls level and retreats into orbit.
       const target=dest.size*.288;
@@ -312,7 +336,36 @@
       const x=mix(ax+.048*w*level,dest.x,leave);
       const y=mix(ay+.042*h*level,dest.y-target,leave);
       const pull=1-curve(1.702,2.023,t);
-      this.rift.background(c,t,x,y,r,a);
+      const dawn=curve(1.049,1.375,t)*(1-curve(1.416,1.958,t));
+      const altitude=dest.size*(.43-.288)*curve(1.583,1.99,t);
+      const radius=u*(21+63*dawn), strength=(1-curve(1.852,2.107,t))*.75;
+      const sky=t<1.66, orbit=t>=1.508;
+      // Only broad, soft colour fields are sampled on a smaller canvas.
+      // Keep stars, the moon, cities, the limb and all the ink at native scale.
+      const scale=min(1,640/d);
+      if(sky && !this.sky) this.sky=surface(this.canvas,Math.ceil(w*scale),Math.ceil(h*scale));
+      c.fillStyle="rgba(8,7,5,"+alpha+")";
+      c.fillRect(0,0,w,h);
+      if(sky) {
+        this.rift.starfield(c,t,x,y,r,a);
+        const layer=this.sky.getContext("2d");
+        layer.setTransform(scale,0,0,scale,0,0);
+        layer.clearRect(0,0,this.sky.width/scale,this.sky.height/scale);
+        this.rift.background(layer,t,x,y,r,a);
+        if(!orbit) {
+          layer.save();
+          layer.translate(x,y); layer.rotate(a); layer.translate(0,r);
+          this.atmosphere(layer,r,pull);
+          layer.restore();
+          glow(layer,x,y,d*.39,dawn*.39);
+          glow(layer,x,y,d*.14,dawn*.83);
+          glow(layer,x,y,radius*3.25,.94*strength);
+        }
+        c.save();
+        c.globalCompositeOperation="lighter";
+        c.drawImage(this.sky,0,0,this.sky.width/scale,this.sky.height/scale);
+        c.restore();
+      }
       c.save();
       c.translate(x,y); c.rotate(a); c.translate(0,r);
 
@@ -326,6 +379,7 @@
         const spin=(1-leave)*.72;
         const b=cos(spin), e=sin(spin);
         const s=u*(.86+1.87*(1-leave));
+        const ux=cos(a), uy=sin(a);
         c.fillStyle="#ffcf82";
         for(let i=0;i<length;i+=3) {
           const l=field[i], v=field[i+1], z=field[i+2];
@@ -336,6 +390,8 @@
           const px=k*(m[0]*X+m[1]*v+m[2]*Z);
           const py=k*(m[3]*X+m[4]*v+m[5]*Z);
           if(abs(px)>d || abs(py+r)>d || py/r+1>view*2.23) continue;
+          const sx=x+px*ux-(py+r)*uy, sy=y+px*uy+(py+r)*ux;
+          if(sx < -s || sx > w+s || sy < -s || sy > h+s) continue;
           const f=clamp((view*2.23-py/r-1)*6);
           c.globalAlpha=(.16+.65*(1-depth)**2)*(1-focus)*f;
           c.fillRect(px-s*.5,py-s*.5,s,s);
@@ -347,15 +403,7 @@
         c.drawImage(this.model,-size/2,-size/2,size,size);
       }
       c.globalAlpha=pull;
-      const shine=min(r*.24,.085*d);
-      const g=c.createRadialGradient(0,0,r-shine,0,0,r+shine);
-      g.addColorStop(0,"#e4750600"); g.addColorStop(.38,"#b75b142b");
-      g.addColorStop(.476,"#ff9707ab"); g.addColorStop(.50,"#fff8ba");
-      g.addColorStop(.522,"#ff960a91"); g.addColorStop(.65,"#c568101c");
-      g.addColorStop(1,"#bd540000");
-      c.fillStyle=g;
-      // Restrict the huge first few radii to a screen-sized region.
-      c.fillRect(-d,-r-d,2*d,2*d);
+      if(orbit && pull) this.atmosphere(c,r,pull);
       c.lineWidth=u*(2.75-pull);
       c.beginPath(); c.arc(0,0,r,0,TAU);
       c.strokeStyle="#fff8cd"; c.stroke();
@@ -363,11 +411,41 @@
       this.rift.foreground(c,t,x,y,r,a);
       this.arrival.draw(t,x,y+r,r);
 
-      const dawn=curve(1.049,1.375,t)*(1-curve(1.416,1.958,t));
-      const altitude=dest.size*(.43-.288)*curve(1.583,1.99,t);
-      glow(c,x,y-altitude,d*.39,dawn*.39);
-      glow(c,x,y-altitude,d*.14,dawn*.83);
-      flare(c,x,y-altitude,u*(21+63*dawn),(1-curve(1.852,2.107,t))*.75,a);
+      // Once the rings rise in front of the sun, bloom spills across them.
+      if(orbit) this.bloom(x,y-altitude,radius,strength,d*.39,dawn*.39,dawn*.83);
+      flare(c,x,y-altitude,radius,strength,a,true);
+    }
+
+    atmosphere(c,r,pull) {
+      const d=this.span;
+      c.globalAlpha=pull;
+      const shine=min(r*.24,.085*d);
+      const g=c.createRadialGradient(0,0,r-shine,0,0,r+shine);
+      g.addColorStop(0,"#e4750600"); g.addColorStop(.38,"#b75b142b");
+      g.addColorStop(.476,"#ff9707ab"); g.addColorStop(.50,"#fff8ba");
+      g.addColorStop(.522,"#ff960a91"); g.addColorStop(.65,"#c568101c");
+      g.addColorStop(1,"#bd540000");
+      c.fillStyle=g;
+      // The atmosphere only reaches the thin shell around the limb.
+      c.beginPath();
+      c.arc(0,0,r+shine,0,TAU);
+      c.arc(0,0,r-shine,0,TAU,true);
+      c.fill();
+    }
+
+    bloom(x,y,radius,strength,size,wide,narrow=0) {
+      if(!strength && !wide) return;
+      if(!this.halo) this.halo=surface(this.canvas,288,288);
+      const c=this.c, light=this.halo.getContext("2d");
+      const r=wide>.001 ? size : radius*3.25;
+      light.clearRect(0,0,288,288);
+      glow(light,144,144,144,wide);
+      glow(light,144,144,144*.14/.39,narrow);
+      glow(light,144,144,144*radius*3.25/r,.94*strength);
+      c.save();
+      c.globalCompositeOperation="lighter";
+      c.drawImage(this.halo,x-r,y-r,2*r,2*r);
+      c.restore();
     }
 
     paint(t) {
@@ -397,8 +475,10 @@
   const save=navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType||"");
   const images={}, requested=new Set();
   const keys=["openRefined","ready","strikeLong","ink","exitPose","windMax","armGoal","strikeLevel"];
-  const order=keys.concat(DrawScene.names.filter(k=>!keys.includes(k)));
-  let active=0, next=0;
+  const constrained=navigator.deviceMemory<=2 || navigator.hardwareConcurrency<=2;
+  const closeups=["openRefined","gripA","gripB","ready","strikeLong","ink"];
+  const order=[...new Set([...closeups,...keys,...DrawScene.names])];
+  let active=0, next=0, interested=false;
   function load(key) {
     requested.add(key);
     active++;
@@ -430,7 +510,21 @@
     if(DrawScene.needsWorld(document.documentElement.clientWidth,innerHeight) &&
         !requested.has("world")) load("world");
     if(save && images.lite) return;
-    while(active<4 && next<order.length) load(order[next++]);
+    // Warm the close-ups first. Leave the remaining exposures to visitors
+    // approaching Work, and retain just the close-ups and strike on small
+    // memory budgets. The strip still supplies every intervening drawing.
+    let limit=order.length;
+    if(images.lite && constrained) limit=interested ? closeups.length : 1;
+    else if(images.lite && !interested) limit=4;
+    while(active<(constrained ? 2 : 4) && next<limit) load(order[next++]);
+  }
+  function anticipate() {
+    interested=true;
+    preload();
+  }
+  for(const link of document.querySelectorAll('a[href="#work"]:not(.skip)')) {
+    link.addEventListener("pointerenter",anticipate,{once:true});
+    link.addEventListener("focus",anticipate,{once:true});
   }
   quiet.addEventListener("change",preload);
   window.addEventListener("resize",preload);
@@ -466,10 +560,13 @@
       done();
     }
   }
+  let lastFrame=0;
   function render(now) {
     const t=scene.time(max(0,(now-then)/1000));
     try {
       if(t>=end) return finish(true);
+      scene.adjustResolution(t,now-lastFrame);
+      lastFrame=now;
       if(t>=1.039) land();
       if(t>=1.612) document.body.classList.add("arrived");
       scene.paint(t);
@@ -481,7 +578,7 @@
     ended=done;
     moved=false;
     try {
-      preload();
+      anticipate();
       document.body.classList.add("preparing");
       trigger=document.querySelector("#home");
       trigger.inert=true;
@@ -516,7 +613,7 @@
       scene=new Passage(screen,cels,art,dest);
       scene.paint(scene.time(0));
       window.portfolioSound?.play("slash");
-      then=performance.now();
+      lastFrame=then=performance.now();
       frame=requestAnimationFrame(render);
     } catch { finish(); }
   }
