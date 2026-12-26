@@ -15,8 +15,8 @@
     [canvas.getAttribute("aria-label"), key.textContent],
     ["Nine clusters of light, one per Business Model Canvas category. Three examples vote together.",
       "Three votes pick one of nine categories"],
-    ["A scanning plane lights up a grid of stars. Each star represents a project check.",
-      "Each star represents a project check"],
+    ["Light sweeps across a decorative grid of stars. The agent checks for tests, declared dependencies and Docker configuration.",
+      "A scan for tests, dependencies and Docker"],
     ["An orbit of stars. Select a project to reveal its model.",
       "Select a project to reveal its model"]
   ];
