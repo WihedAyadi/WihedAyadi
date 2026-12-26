@@ -1,5 +1,5 @@
-/* Draw every exposure from one complete painting. Only the camera moves
-   between exposures. Coordinates are in the original 1672 × 941 field. */
+/* One complete painting per exposure. Move the camera and the reflected
+   light between frames. Coordinates use the original 1672 × 941 field. */
 (() => {
   "use strict";
   const {PI,sin,cos,hypot,atan2,min,max,abs} = Math;
@@ -40,13 +40,14 @@
     static names=sheet.map(frame=>frame[1]);
     static needsWorld(w,h) { return w/h<1.61; }
 
-    constructor(scene,art,glow,flare) {
+    constructor(scene,art,glow,flare,surface) {
       this.w=scene.w;
       this.h=scene.h;
       this.plates=art;
       this.unit=scene.unit;
       this.glow=glow;
       this.flare=flare;
+      this.surface=surface;
       this.portrait=DrawScene.needsWorld(scene.w,scene.h);
       this.narrow=ease(1.61,.54,scene.w/scene.h);
       this.exposures=art.lite ? sheet : sheet.filter(frame=>art[frame[1]]);
@@ -90,6 +91,7 @@
       const wind=ease(.523,.802,t);
       const eye=t>=.757 && t<.801, down=t>=.801;
       const shot=portrait && !eye;
+      const field=eye?w:min(w,h*2.076);
       let roll=.065-.117*pan+.052*pull-p*(.102+.068*pull);
       let width=mix(mix(mix(1055,525,p),mix(887,651,p),pan)-48*grip+36*lock,mix(1667,1642,p),pull);
       let height=mix(mix(815,538,pan),H,pull);
@@ -105,8 +107,8 @@
         const drive=ramp(.801,.932,t)**1.54;
         roll=mix(.009+p*.062,-p*.231,drive)+.066*pulse(.801,.86,.865,.932,t);
         width=mix(1222,mix(1667,1642,p),drive);
-        aimX=mix(982,817,drive);
-        aimY=mix(263,467,drive)+drive*.552*(H-min(H,width*h/w));
+        aimX=mix(982,min(817,H*.5*w/h+12),drive);
+        aimY=mix(263,467,drive)+drive*.552*(H-min(H,width*h/field));
       } else {
         roll+=wind*(.112+.11*p);
         width-=454*wind;
@@ -117,21 +119,25 @@
       // Constrain the corners of the rotated viewport, not just its centre.
       width=min(width,W);
       const scale=shot ? w/(width*c-height*abs(s))
-        : max(w/width,(w*c+h*abs(s))/W,(h*c+w*abs(s))/H);
+        : max(field/width,(field*c+h*abs(s))/W,(h*c+field*abs(s))/H);
       if(!shot) {
-        width=(w*c+h*abs(s))/scale;
-        height=(h*c+w*abs(s))/scale;
+        width=(field*c+h*abs(s))/scale;
+        height=(h*c+field*abs(s))/scale;
       }
       const cx=min(W-width*.5,max(width*.5,aimX));
       const cy=min(H-height*.5,max(height*.5,aimY));
       return {
         x:w*.5-scale*(cx*c-cy*s), y:h*.5-scale*(cx*s+cy*c),
-        angle:roll, scale, top:cy-height*.5, height, panel:shot
+        angle:roll, scale, top:cy-height*.5, height, panel:shot, gutter:(w-field)*.5
       };
     }
 
-    world(c,t) {
+    world(c,t,cap) {
       const {w,h,unit,worldPlate:world}=this;
+      if(w/h>1.42) {
+        c.fillStyle="#080605"; c.fillRect(0,0,w,cap); c.fillRect(0,h-cap,w,cap);
+        return;
+      }
       const drift=ease(-.48,.715,t), rush=ease(.758,.992,t);
       const z=max(w/911,h/1727);
       const near=z*(1+.084*drift+.05*rush), far=z*(1+.025*drift+.041*rush);
@@ -141,10 +147,10 @@
       const my=max(h-1727*near,gate*h-1418*near);
       if(world) {
         // These two different camera speeds meet behind the diagonal panel.
-        c.drawImage(world,0,0,911,(h*.51-py)/far,px,py,911*far,h*.51-py);
-        c.drawImage(world,0,(h*.49-my)/near,911,h*.51/near,mx,h*.49,911*near,h*.51);
+        c.drawImage(world,0,-py/far,911,cap/far,px,0,911*far,cap);
+        c.drawImage(world,0,(h-cap-my)/near,911,cap/near,mx,h-cap,911*near,cap);
         c.fillStyle="rgba(8,5,3,.23)";
-        c.fillRect(0,0,w,h);
+        c.fillRect(0,0,w,cap); c.fillRect(0,h-cap,w,cap);
       } else {
         c.fillStyle="#100c09"; c.fillRect(0,0,w,h);
         this.glow(c,w*.5,h*.81,h*.47,.68,.37);
@@ -163,11 +169,13 @@
       c.save(); c.fillStyle="#ffd083";
       for(const {q,u,v} of this.motes) {
         const y=v*h-(t+.48)*h*(.038+.128*q);
+        if(y>cap && y<h-cap-unit*23) continue;
         c.globalAlpha=.47*u*(1+sin(7*t+79*v));
         c.fillRect(q*w,y,(1+u)*unit,(1+u+rush*q*17)*unit);
       }
       c.globalAlpha=.684*pulse(.376,.75,.905,.989,t);
-      c.fillStyle="#060408"; c.fillRect(0,0,w,h);
+      c.fillStyle="#060408";
+      c.fillRect(0,0,w,cap); c.fillRect(0,h-cap,w,cap);
       c.restore();
     }
 
@@ -205,12 +213,19 @@
       // The blade crosses the narrow, curved opening in the faceplate.
       // Only light reflected inside that opening is visible at first.
       c.save();
-      const mask=c.createRadialGradient(gx,gy,42,gx,gy,731);
-      mask.addColorStop(0,"#07050363");
-      mask.addColorStop(.45,"#090408b3");
-      mask.addColorStop(1,"#030205ff");
+      if(!this.shade) {
+        const sky=this.surface(c.canvas,256,144);
+        const paint=sky.getContext("2d");
+        paint.scale(256/W,144/H);
+        const mask=paint.createRadialGradient(gx,gy,42,gx,gy,731);
+        mask.addColorStop(0,"#07050363");
+        mask.addColorStop(.45,"#090408b3");
+        mask.addColorStop(1,"#030205ff");
+        paint.fillStyle=mask; paint.fillRect(0,0,W,H);
+        this.shade=sky.transferToImageBitmap?.() || sky;
+      }
       c.globalAlpha=.16+.82*draw;
-      c.fillStyle=mask; c.fillRect(0,0,W,H);
+      c.drawImage(this.shade,0,0,W,H);
       c.globalAlpha=1;
       c.save();
       c.beginPath();
@@ -246,7 +261,7 @@
         const end=r+(dark?979:73+292*q);
         const f=dark ? 30+k*k*142 : .8+3.1*k**3;
         const d=(end-r)*.13;
-        c.globalAlpha=(dark?.6:.83)*pulse(0,.37,.69,1,phase);
+        c.globalAlpha=(dark ? .6 : .83)*pulse(0,.37,.69,1,phase);
         c.fillStyle=dark?"#030204":i%4 ? "#fdb456":"#fff5de";
         c.beginPath();
         c.moveTo(r*b,r*s);
@@ -298,7 +313,7 @@
       const length=hypot(gx-tx,gy-ty);
       const f=ramp(time,sheet[index+1][0],t);
       const fall=ease(.932,.97,t);
-      const force=up?.21*pulse(.62,.671,.709,.767,t) : pulse(.808,.898,.934,.97,t);
+      const force=up ? .21*pulse(.62,.671,.709,.767,t) : pulse(.808,.898,.934,.97,t);
       const heat=up?force:pulse(.803,.875,.935,.969,t);
       const slide=.07+.887*ramp(.805,.941,t)**1.35;
       c.save();
@@ -330,8 +345,8 @@
         const [ex,ey]=at(q,end);
         const [mx,my]=at(q,(start+end)*.5);
         const cx=2*mx-(sx+ex)*.5, cy=2*my-(sy+ey)*.5;
-        const dx=w*(ey-sy)/max(1,hypot(ey-sy,ex-sx));
-        const dy=w*(sx-ex)/max(1,hypot(ey-sy,ex-sx));
+        const spread=w/max(1,hypot(ey-sy,ex-sx));
+        const dx=spread*(ey-sy), dy=spread*(sx-ex);
         c.quadraticCurveTo(cx+dx,cy+dy,ex,ey);
         if(w) c.quadraticCurveTo(cx-dx,cy-dy,sx,sy);
       };
@@ -358,7 +373,7 @@
         const z=a+(.11+q*(edge ? 1.85 : 1.13))*shrink;
         const thick=heavy?5+66*v*q : edge ? 1+19*u**3 : 1+7*v**4;
         c.fillStyle=heavy ? "#0a0605":i%4 ? "#ff7c1f":"#ffecab";
-        c.globalAlpha=force*(heavy?.59:edge?.69:.58)*(.18+.82*v);
+        c.globalAlpha=force*(heavy ? .59 : edge ? .69 : .58)*(.18+.82*v);
         c.beginPath();
         c.moveTo(...at(extent,a));
         arc(extent,a,z,thick);
@@ -367,7 +382,7 @@
       for(const k of [.997,.984,.968]) {
         const rim=k>.99;
         c.fillStyle=rim?"#fff7c7":"#ff9d2d";
-        c.globalAlpha=force*(rim?.83:.36);
+        c.globalAlpha=force*(rim ? .83 : .36);
         c.beginPath();
         c.moveTo(...at(k,0));
         arc(k,0,(rim?1.89:1.05)*shrink,rim?7:27);
@@ -389,13 +404,13 @@
 
     light(c,t,frame) {
       if(frame[1]==="visor") return this.visor(c,t);
-      if(t>=.627 && t<.97) this.wake(c,t,frame);
+      this.wake(c,t,frame);
       if(t>=.801) return;
       const [,,gx,gy,tx,ty]=frame;
       const pulseAtGuard=pulse(-.205,-.155,-.109,.029,t);
       if(pulseAtGuard) this.flare(c,735,686,21,pulseAtGuard*.83,-.14);
       if(!gx) return;
-      if(t<.816) this.sparks(c,t);
+      this.sparks(c,t);
 
       const theta=atan2(gy-ty,gx-tx);
       const spark=pulse(.115,.153,.472,.621,t);
@@ -414,15 +429,44 @@
       }
     }
 
+    // Keep the point, helmet and crossguard in the same shot on a
+    // panoramic monitor. Open the full aperture on the visor insert.
+    wings(c,t,pad) {
+      const {w,h,unit}=this;
+      c.fillStyle="#080605";
+      c.fillRect(0,0,pad,h); c.fillRect(w-pad,0,pad,h);
+      c.save();
+      const shift=(t+.48)*h;
+      for(const {u,q,v} of this.motes) {
+        const x=(q>.5 ? w-pad : 0)+v*pad;
+        const y=h*u-shift*(.036+.138*v);
+        c.globalAlpha=.45*v*(1+sin(7*t+79*q));
+        c.fillStyle="#ffd083"; c.fillRect(x,y,1.5*unit,1.5*unit);
+      }
+      c.globalAlpha=.73; c.fillStyle="#e6b572";
+      c.fillRect(pad-1.4*unit,0,unit,h); c.fillRect(w-pad+.4*unit,0,unit,h);
+      c.restore();
+    }
+
     paint(c,t,paper=false) {
       const {unit}=this;
-      const {x,y,scale,angle,top,height,panel}=this.camera(t);
+      const {x,y,scale,angle,top,height,panel,gutter}=this.camera(t);
       const list=this.exposures;
       let i=list.length-1;
       while(i>0 && list[i][0]>t+1e-8) i--;
       const frame=list[i];
-      if(panel) this.world(c,t);
+      if(panel) {
+        // The painted panel hides the middle of both backgrounds. Its
+        // farthest exposed corner bounds each half of the parallax view.
+        const reach=(scale*height-this.w*abs(sin(angle)))/cos(angle);
+        const cap=min(this.h*.5,Math.ceil((this.h-reach)*.5)+2);
+        if(cap>0) this.world(c,t,cap);
+      }
       c.save();
+      if(gutter>0) {
+        this.wings(c,t,gutter);
+        c.beginPath(); c.rect(gutter,0,this.w-2*gutter,this.h); c.clip();
+      }
       c.translate(x,y); c.rotate(angle); c.scale(scale,scale);
       if(panel) {
         const pad=unit/scale;

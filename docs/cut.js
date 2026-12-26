@@ -70,7 +70,7 @@
       this.dest=destination;
       this.model=model;
       const {w,h,span:d}=this;
-      this.draw=new DrawScene(this,art,glow,flare);
+      this.draw=new DrawScene(this,art,glow,flare,surface);
       const {anchor,angle}=this.draw;
       this.anchor=anchor;
       this.angle=angle;
@@ -147,7 +147,7 @@
         brush(x,x+rnd()*.6,(rnd()-.5)*.79,.0002+rnd()*.00078,(rnd()-.5)*.004,.3+.7*rnd(),
           i%3 ? "#efa031" : "#fff7c4");
       }
-      return layer;
+      return layer.transferToImageBitmap?.() || layer;
     }
 
     // Real seconds to exposure time. The helmet insert holds for a fifth of a
@@ -184,8 +184,9 @@
       const c=this.c;
       if(opacity<=0) return;
       if(!this.paper) {
-        this.paper=surface(this.canvas,this.w,this.h);
-        this.draw.paint(this.paper.getContext("2d"),1.025,true);
+        const paper=surface(this.canvas,this.w,this.h);
+        this.draw.paint(paper.getContext("2d"),1.025,true);
+        this.paper=paper.transferToImageBitmap?.() || paper;
       }
       c.save();
       c.globalAlpha*=opacity;
@@ -415,10 +416,12 @@
     paint(t) {
       const {c,w,h}=this;
       c.clearRect(0,0,w,h);
-      if(t<1.039) {
-        if(t<.992 || t>=1.014) this.draw.paint(c,t);
-      }
-      else {
+      // The black hit fills the canvas. On the reverse, hold the exact
+      // same impression that separates into two sheets at the seam.
+      if(t<.992) this.draw.paint(c,t);
+      else if(t<1.039) {
+        if(t>=1.014) this.plate(1);
+      } else {
         this.horizon(t);
         if(t<1.51) this.divide(t);
       }
