@@ -180,14 +180,17 @@
       this.scaled=true;
     }
 
+    preparePaper() {
+      if(this.paper) return;
+      const paper=surface(this.canvas,this.w,this.h);
+      this.draw.paint(paper.getContext("2d"),1.039,true);
+      this.paper=paper.transferToImageBitmap?.() || paper;
+    }
+
     plate(opacity,patch) {
       const c=this.c;
       if(opacity<=0) return;
-      if(!this.paper) {
-        const paper=surface(this.canvas,this.w,this.h);
-        this.draw.paint(paper.getContext("2d"),1.039,true);
-        this.paper=paper.transferToImageBitmap?.() || paper;
-      }
+      this.preparePaper();
       c.save();
       c.globalAlpha*=opacity;
       if(patch) c.drawImage(this.paper,...patch,...patch);
@@ -424,6 +427,9 @@
       if(t<.992) this.draw.paint(c,t);
       else if(t<1.039) {
         if(t>=1.014) this.draw.paint(c,t,true);
+        // Use the black interval to prepare the split if the final cel has
+        // decoded. Otherwise leave the strip available until the split.
+        else if(this.draw.plates.inkFollow) this.preparePaper();
       } else {
         this.horizon(t);
         if(t<1.51) this.divide(t);
