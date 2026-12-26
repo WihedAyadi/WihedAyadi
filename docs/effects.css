@@ -94,6 +94,7 @@ html:has(.is-paused) { scroll-behavior: auto; }
   z-index: 39;
   pointer-events: none;
   overflow: hidden;
+  contain: paint;
   background: #080705;
 }
 .passage-film video {
@@ -102,7 +103,7 @@ html:has(.is-paused) { scroll-behavior: auto; }
   transform-origin: top left;
 }
 body.preparing .passage-film { opacity: 0; }
-body.cutting, body:has(#game[open]) { overflow: hidden; }
+body.preparing, body.cutting, body:has(#game[open]) { overflow: hidden; }
 body.cutting .gallery { visibility: hidden; }
 body.cutting .intro, body.cutting .masthead, body.cutting .scroll-hint,
 body.cutting .motion, body.cutting .player {
@@ -118,6 +119,12 @@ body.cutting.arrived .model { visibility: hidden; }
 body.cutting.arrived #model-help { animation: awaken .45s both ease-out; }
 @keyframes awaken { from {opacity: 0;} to {opacity: 1;} }
 body.cutting .motion, body.cutting .player, body.cutting .masthead { pointer-events: none; }
+/* The opaque film covers the landing scroll. Avoid animating the page
+   behind it or painting a blank canvas before the glint arrives. */
+body.cutting:has(.passage-film) .hero { visibility: hidden; }
+body.cutting:not(.arrived):has(.passage-film) :is(.masthead,.mast-inner,.motion,.player),
+body.cutting:not(.arrived):has(.passage-film) .masthead::before { transition: none; }
+body.cutting:not(.arrived) .passage-film + .cut { opacity: 0; }
 @media (max-width: 1100px) {
   .gallery { margin: 0 -5% 0 0; }
 }

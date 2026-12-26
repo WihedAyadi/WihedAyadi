@@ -517,7 +517,7 @@
   // redrawing the ink, stars, armillary and planet on the main thread.
   const wide="./assets/passage.mp4", phone="./assets/passage-phone.mp4";
   const tablet="./assets/passage-tablet.mp4";
-  const supported=document.createElement("video").canPlayType?.('video/mp4; codecs="avc1.64002A"');
+  const supported=document.createElement("video").canPlayType?.('video/mp4; codecs="avc1.640020"');
   let film=null, failed=false, timeout=0, fallback=0, viewport;
   function source() {
     if(save || !supported || failed || quiet.matches) return;
@@ -788,11 +788,19 @@
   }
   function playFilm() {
     const {video,layer}=film;
+    layer.hidden=false;
     const view=prepare();
     if(!view) return finish();
     const done=ended;
     const active=()=>ended===done && film?.video===video;
     const fail=()=>{if(active()) unavailable();};
+    // Do projection work and fit the first frame while the film is still
+    // transparent. Keep play() in this click, and audio on the media clock.
+    const height=view.h;
+    let staged;
+    if(video.videoWidth && video.videoHeight) {
+      try { staged=new Film(film,view); } catch { return fail(); }
+    }
     // Wait for an actual lack of progress, not a wall-clock deadline.
     // Decoders under load can signal waiting even for fully local files.
     function watch() {
@@ -820,7 +828,8 @@
         return;
       }
       try {
-        scene=new Film(film,view);
+        scene=staged || new Film(film,view);
+        if(staged && height!==view.h) scene.fit();
         begin();
       } catch { fail(); }
     };
@@ -835,7 +844,6 @@
       for(const animation of scene.arrival.animations) animation.pause?.();
       watch();
     };
-    layer.hidden=false;
     // Avoid competing with the decoder for CPU and bandwidth on fast
     // starts. On a slow connection warm the strip while the film loads.
     if(video.readyState<3 && !requested.has("lite")) {
