@@ -1,0 +1,194 @@
+(() => {
+  "use strict";
+
+  const frame = document.querySelector(".gallery");
+  const canvas = frame.querySelector("canvas");
+  if (!window.Atlas || !window.landMask || !canvas.getContext("2d")) return;
+
+  const projects = [...document.querySelectorAll(".projects details")];
+  const small = matchMedia("(max-width: 705px)");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const forced = matchMedia("(forced-colors: active)");
+  const descriptions = [
+    canvas.getAttribute("aria-label"),
+    "Nine clusters of light, one per Business Model Canvas category. Three examples vote together.",
+    "A scanning plane travels through a three-dimensional grid, lighting each node as it passes.",
+    "An orbit of stars. Select a project to reveal its model."
+  ];
+  let model, paused=false, visible=false, moving=false;
+  let mode=0, handle=0, last=0, quality=1, failures=0;
+  let grip=null, momentum=0;
+  const rack=document.querySelector(".work-inner");
+
+  function resize() {
+    const width=canvas.clientWidth;
+    if (!width) return;
+    const target=Math.min(1152, Math.round(width*Math.min(2,window.devicePixelRatio || 1)));
+    if (canvas.width !== target) canvas.width=canvas.height=target;
+    if (visible) draw();
+  }
+
+  function draw() {
+    if(!model) model=new Atlas(canvas);
+    if(model.mode!==mode) model.select(mode,true);
+    model.draw(quality);
+  }
+
+  function isStill() {
+    return paused || reduced.matches || moving;
+  }
+
+  function animate(now) {
+    handle=requestAnimationFrame(animate);
+    const dt=last===0 ? 0 : Math.min(.065,(now-last)/1000);
+    if (last && dt < (grip ? .014 : .031)) return;
+    last=now;
+    if (!model) model=new Atlas(canvas);
+    if(model.mode!==mode) model.select(mode,true);
+    if(!grip && Math.abs(momentum)>.002) {
+      model.gripX+=momentum*dt;
+      momentum*=Math.exp(-dt*6);
+    }
+    const start=performance.now();
+    model.step(grip ? 0 : dt);
+    draw();
+    if (quality===1 && performance.now()-start>23 && ++failures>3) quality=.5;
+  }
+
+  function sync() {
+    cancelAnimationFrame(handle);
+    last=0;
+    if (!visible || document.hidden || forced.matches) return;
+    resize();
+    if (isStill()) {
+      momentum=0;
+      if(model && model.delta < 1) model.step(1);
+      draw();
+    } else handle=requestAnimationFrame(animate);
+  }
+
+  function place() {
+    if(small.matches && mode<projects.length) {
+      projects[mode].querySelector(".project-content").prepend(frame);
+    } else rack.append(frame);
+    frame.hidden = forced.matches || (small.matches && mode===3);
+    resize();
+  }
+
+  // Keep every disclosure readable as plain HTML when scripts are unavailable.
+  let changedByVisitor = false;
+  function update() {
+    const index = projects.findIndex(project => project.open);
+    const next = index<0 ? 3 : index;
+    if (mode===next) return;
+    mode=next;
+    grip=null;
+    momentum=0;
+    if(model) model.select(mode,isStill() || !visible);
+    canvas.setAttribute("aria-label",descriptions[mode]);
+    if (small.matches) place();
+    if (changedByVisitor) {
+      window.portfolioSound?.play("select");
+      if (index>=0) {
+        const top=projects[index].getBoundingClientRect().top;
+        const clearance=document.querySelector(".mast-inner").offsetHeight+12;
+        if (top < clearance) {
+          window.scrollBy({top: top-clearance, behavior: "instant"});
+        }
+      }
+    }
+    changedByVisitor=false;
+    if (visible && isStill()) draw();
+  }
+
+  for (const project of projects) {
+    project.querySelector("summary").addEventListener("click", () => {
+      changedByVisitor=true;
+      if (!project.open) {
+        projects.forEach(other => { if (other!==project) other.open=false; });
+      }
+      requestAnimationFrame(update);
+    });
+    project.addEventListener("toggle",update);
+  }
+
+  function rotate(dx,dy) {
+    if(!model) return;
+    model.gripX += dx;
+    model.gripY = Math.min(1.35,Math.max(-1.35,model.gripY+dy));
+    model.setCamera();
+    if (isStill()) draw();
+  }
+
+  canvas.addEventListener("pointerdown",event => {
+    if(!event.isPrimary || event.button!==0) return;
+    canvas.setPointerCapture(event.pointerId);
+    grip={ x:event.clientX, y:event.clientY, time:event.timeStamp, id:event.pointerId };
+    momentum=0;
+    canvas.classList.add("grabbing");
+  });
+  canvas.addEventListener("pointermove",event => {
+    if (!grip || grip.id!==event.pointerId) return;
+    const dx=(event.clientX-grip.x)*6.28/canvas.clientWidth;
+    const dy=(event.clientY-grip.y)*3.14/canvas.clientHeight;
+    momentum=.56*momentum+.44*Math.max(-4,Math.min(4,1000*dx/Math.max(12,event.timeStamp-grip.time)));
+    rotate(dx, event.pointerType==="touch" ? 0 : dy);
+    grip.x=event.clientX;
+    grip.y=event.clientY;
+    grip.time=event.timeStamp;
+  });
+  function release(event) {
+    if (!grip || grip.id!==event.pointerId) return;
+    if (event.type==="pointercancel" || event.timeStamp-grip.time>80) momentum=0;
+    grip=null;
+    canvas.classList.remove("grabbing");
+  }
+  for(const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,release);
+  canvas.addEventListener("keydown",event => {
+    const deltas={ArrowLeft:[-.23,0],ArrowRight:[.23,0],ArrowUp:[0,-.16],ArrowDown:[0,.16]};
+    const delta=deltas[event.key];
+    if (delta) {
+      event.preventDefault();
+      rotate(...delta);
+    } else if (event.key==="Home" && model) {
+      event.preventDefault();
+      model.time=model.gripX=model.gripY=momentum=0;
+      rotate(0,0);
+    }
+  });
+
+  update();
+  place();
+  small.addEventListener("change",place);
+  reduced.addEventListener("change",sync);
+  forced.addEventListener("change",() => {place();sync();});
+  document.addEventListener("visibilitychange",sync);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+  else window.addEventListener("resize",resize);
+
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(([entry]) => {
+      visible=entry.isIntersecting;
+      sync();
+    }).observe(canvas);
+  } else { visible=true; sync(); }
+
+  window.projectArt={
+    setPaused(value) { paused=value; sync(); },
+    prepare() {
+      moving=true;
+      const previous=changedByVisitor;
+      changedByVisitor=false;
+      if(!projects[0].open) {
+        projects.slice(1).forEach(project => project.open=false);
+        projects[0].open=true;
+        update();
+      }
+      changedByVisitor=previous;
+      resize();
+      draw();
+      return model;
+    },
+    reveal() { moving=false; sync(); }
+  };
+})();
