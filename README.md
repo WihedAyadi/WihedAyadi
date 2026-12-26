@@ -7,6 +7,9 @@
   </a>
 </p>
 
+**[Download my interactive portfolio](https://github.com/WihedAyadi/WihedAyadi/raw/refs/heads/main/profile/Wihed-Ayadi.zip)** (ZIP,&nbsp;11.7&nbsp;MB). Unzip and open **Wihed-Ayadi.html** in your browser.<br>
+**[Download The Cut](https://github.com/WihedAyadi/WihedAyadi/raw/refs/heads/main/profile/the-cut.mp4)** (MP4,&nbsp;5.8&nbsp;MB) · 1080p with stereo sound
+
 I’m **Wihed Ayadi**, a developer with an engineering degree. I wrote my master’s thesis in industrial engineering.
 
 When I lead a team, I like to ask *“How will we know it works?”* early enough for the answer to change the plan.
@@ -21,9 +24,9 @@ When I lead a team, I like to ask *“How will we know it works?”* early enoug
 
 ![Celestial Lock, a three-ring puzzle with gems at 8, 3 and 1 o’clock](./profile/celestial-lock.jpg)
 
-**Can you align all three gems at 12 o’clock in five turns?**
+**A five-turn warm-up for Celestial Lock**
 
-The outer ring starts at **8**, the middle at **3** and the inner at **1**. Each turn moves the gem you choose one hour forward and the next gem one hour back. The order is **outer → middle → inner → outer**.
+Can you align all three gems at 12 o’clock? From outside in, they start at **8**, **3** and **1**. Each turn moves the gem you choose one hour forward and the next gem one hour back. The order is **outer&nbsp;→&nbsp;middle&nbsp;→&nbsp;inner&nbsp;→&nbsp;outer**.
 
 <details>
 <summary>Reveal the solution and the maths</summary>
@@ -34,4 +37,4 @@ Why five? The outer gem needs at least four turns to reach 12. Those four turns 
 
 </details>
 
-[Read the Celestial Lock source code](./docs/orrery.js)
+In my portfolio, **Play a game** opens a six-turn puzzle. [View source](./docs/orrery.js)
