@@ -174,7 +174,7 @@
     const small=band(381/288,1.48+orbit*(acos(105/381)-1.48),-.88+.47*orbit,lens,.011*g+.004);
     const weight=ease(1.508,1.646,t)*(1-ease(1.797,2.032,t));
     const phase=-.24*(1-face);
-    if(!weight) return {dial,phase};
+    if(!c || !weight) return {dial,phase};
     const light=.395+.211*face;
     c.save();
     c.translate(x,y); c.scale(r,r);
@@ -265,6 +265,7 @@
       this.width=scene.w;
       this.unit=scene.unit;
       this.animations=[];
+      this.tail=0;
       this.ready=false;
     }
 
@@ -282,10 +283,14 @@
       if(!open.animate) return;
       this.motion=matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
       if(this.motion.matches) return;
+      const at=globalThis.Passage?.arrivalTime || (time=>time);
+      const now=at(t);
       const animate=(el,keys,start,duration)=>{
         if(!el || t>=start+duration) return;
+        const begin=at(start), end=at(start+duration);
+        this.tail=max(this.tail,end-(globalThis.Passage?.duration ?? 2.12));
         const timing={
-          delay:1000*(start-t), duration:1000*duration, fill:"backwards",
+          delay:1000*(begin-now), duration:1000*(end-begin), fill:"backwards",
           easing:"cubic-bezier(.24,.68,.19,1)"
         };
         this.animations.push(el.animate(keys,timing));
@@ -312,13 +317,15 @@
       }
     }
 
-    draw(t,x,y,r) {
+    draw(t,x,y,r,traceOnly=false) {
       if(t<1.508 || t>=2.115) return;
       if(!this.ready && typeof document!=="undefined") {
         this.ready=true;
         this.reveal(t);
       }
-      const frame=armillary(this.c,t,x,y,r);
+      // Film already includes the metalwork. Reuse its projection to
+      // trace a path to the actual open project in the visitor's layout.
+      const frame=armillary(traceOnly ? null : this.c,t,x,y,r);
       illuminate(this.c,t,x,y,r,frame,this.rule,this.unit);
     }
 
@@ -336,7 +343,7 @@
         cancel();
         tail=null;
       };
-      const timer=setTimeout(stop,450);
+      const timer=setTimeout(stop,1000*this.tail+60);
       events.forEach(type=>window.addEventListener(type,stop,{capture:true,passive:true}));
       this.motion.addEventListener("change",stop);
       tail=stop;

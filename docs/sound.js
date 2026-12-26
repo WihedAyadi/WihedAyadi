@@ -180,27 +180,28 @@
             release(group);
           });
         };
-        // The lock, drawn steel and visor accents are printed into two stems.
+        // These stems run at native speed. The lock, release and extended
+        // draw land at .390, .880 and 1.680 seconds into the 327-frame cut.
         hit("clasp",0,.285);
-        hit("draw",.49,.333);
-        hit("glint",1.390-.086/.625,7.2,.625,0,.156,.105,.18);
-        // The edge sweeps right to left, cuts out on black at 1.710,
-        // cracks on white at 1.785, then ruptures the horizon at 1.865.
-        hit("sever",1.375,.811);
-        hit("sweep",1.872-.077/.88,.18,.88,.239,.24,.44);
+        hit("draw",.75,.333);
+        hit("glint",2.35363-.086/.625,7.2,.625,0,.189,.145,.18);
+        // Air moves right to left, cuts out on black at 3.105,
+        // cracks on white at 3.180 and ruptures the horizon at 3.369.
+        hit("sever",2.4,.811);
+        hit("sweep",3.376-.077/.88,.18,.88,.239,.26,.5);
         // Let the ringing steel decay into the returning music.
-        hit("unlock",2.132,.081,.377,.05,.36,.79);
+        hit("unlock",3.85544,.081,.377,.05,.5,1.03);
         if (!group.sources.size && !group.pending) { slash = null; break; }
         group.bus.connect(volume);
         const music = musicGain.gain;
         music.cancelScheduledValues(now);
-        music.setValueAtTime(musicLevel,now+1.052);
-        music.linearRampToValueAtTime(.087,now+1.234);
-        music.setValueAtTime(.087,now+1.531);
-        music.linearRampToValueAtTime(.004,now+1.702);
-        music.setValueAtTime(.004,now+1.885);
-        music.linearRampToValueAtTime(.103,now+2.275);
-        music.linearRampToValueAtTime(musicLevel,now+2.988);
+        music.setValueAtTime(musicLevel,now+1.676);
+        music.linearRampToValueAtTime(.087,now+2.134);
+        music.setValueAtTime(.087,now+2.717);
+        music.linearRampToValueAtTime(.004,now+3.096);
+        music.setValueAtTime(.004,now+3.427);
+        music.linearRampToValueAtTime(.103,now+4.071);
+        music.linearRampToValueAtTime(musicLevel,now+4.992);
         break;
       }
       case "open": note("open",0,.32,.65,.06,1.4); break;

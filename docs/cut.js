@@ -9,7 +9,50 @@
   const curve=(a,b,t)=>ease(ramp(a,b,t));
   const out=x=>1-(1-x)**3;
   const ink="#080705";
-  const end=2.12;
+  const end=2.12, fps=60;
+
+  // Original seconds → playback seconds. Let the blade gather speed, give
+  // the downswing and follow-through room, preserve the 75 ms black hit.
+  const cues=[
+    [0,0],[.278,.39],[.602,.88],[1.054,1.68],[1.237,2.14],[1.448,2.45],
+    [1.58,2.87],[1.65,3.01],[1.71,3.105],[1.785,3.18],[1.793,3.188],
+    [1.827,3.27],[1.861,3.352],[1.865,3.369],[2.110,3.82],[3.35,5.45]
+  ];
+  const last=cues.length-1, duration=cues[last][1];
+  // Monotone cubic Hermite interpolation. Compute all tangents once. The
+  // three points around contact share unit speed for an exact 1:1 impact.
+  const speed=cues.map(([old,now],i)=>{
+    if(old>=1.71 && old<=1.793) return 1;
+    if(!i) return cues[1][0]/cues[1][1];
+    const left=now-cues[i-1][1], a=(old-cues[i-1][0])/left;
+    if(i===last) return a;
+    const right=cues[i+1][1]-now, b=(cues[i+1][0]-old)/right;
+    return 3*(left+right)/((left+2*right)/a+(2*left+right)/b);
+  });
+  function clock(seconds) {
+    if(seconds<=0) return seconds*speed[0];
+    if(seconds>=duration) return cues[last][0]+(seconds-duration)*speed[last];
+    let i=0;
+    while(seconds>=cues[i+1][1]) i++;
+    const a=cues[i], b=cues[i+1], h=b[1]-a[1];
+    const u=(seconds-a[1])/h, delta=b[0]-a[0], p=h*speed[i], q=h*speed[i+1];
+    return a[0]+u*(p+u*(3*delta-2*p-q+u*(p+q-2*delta)));
+  }
+  // Invert the same curve when scheduling audio and one-shot UI cues.
+  function elapsed(old) {
+    if(old<=0) return old/speed[0];
+    if(old>=cues[last][0]) return duration+(old-cues[last][0])/speed[last];
+    let i=0;
+    while(old>cues[i+1][0]) i++;
+    if(old===cues[i+1][0]) return cues[i+1][1];
+    let lo=cues[i][1], hi=cues[i+1][1];
+    for(let k=0;k<42;k++) {
+      const mid=(lo+hi)*.5;
+      if(clock(mid)<old) lo=mid;
+      else hi=mid;
+    }
+    return (lo+hi)*.5;
+  }
 
   function glow(c,x,y,r,level,flat=1) {
     if (level<=.001 || r<=0) return;
@@ -58,7 +101,30 @@
     return a;
   }
 
+  // The live and filmed versions follow the same projection. At the end
+  // the dial must meet the interactive Atlas at its actual size and centre.
+  function projection(t,source) {
+    const {w,h,span,angle,anchor:[ax,ay],dest}=source;
+    const point=source.point ??= {};
+    const level=curve(1.106,1.51,t), leave=curve(1.41,2.005,t);
+    const target=dest.size*.288;
+    point.leave=leave;
+    point.a=angle*(1-level);
+    point.r=span*mix(11,.84,level)*(target/(.84*span))**leave;
+    point.x=mix(ax+.048*w*level,dest.x,leave);
+    point.y=mix(ay+.042*h*level,dest.y-target,leave);
+    return point;
+  }
+
   class Passage {
+    static cues=cues;
+    static fps=fps;
+    static duration=duration;
+    static clock=clock;
+    static elapsed=elapsed;
+    // The last part of the camera move is linear in scene time (t ≥ 1.5).
+    static arrivalTime(t) { return elapsed(t+(cues[last][0]-end)); }
+
     constructor(canvas,art,model,destination) {
       this.canvas=canvas;
       this.c=canvas.getContext("2d");
@@ -153,7 +219,8 @@
     // Real seconds to exposure time. The helmet insert holds for a fifth of a
     // second. Run the blade at full speed and then stretch its last instant
     // into the travelling ink stroke. Preserve the orbital camera's speed.
-    time(elapsed) {
+    time(seconds) {
+      const elapsed=clock(seconds);
       if(elapsed<1.237) return elapsed-.48;
       if(elapsed<1.448) return mix(.757,.801,ramp(1.237,1.448,elapsed));
       if(elapsed<1.600) return .801+(elapsed-1.448);
@@ -295,17 +362,11 @@
     }
 
     horizon(t) {
-      const {c,w,h,angle,anchor:[ax,ay],span:d,unit:u,dest}=this;
-      const level=curve(1.106,1.51,t);
-      const leave=curve(1.41,2.005,t);
+      const {c,w,h,span:d,unit:u,dest}=this;
       const alpha=1-curve(1.528,2.087,t);
       // The original tangent becomes the upper limb of a sphere. Track the
       // same point even while the camera rolls level and retreats into orbit.
-      const target=dest.size*.288;
-      const a=angle*(1-level);
-      const r=d*mix(11,.84,level)*(target/(.84*d))**leave;
-      const x=mix(ax+.048*w*level,dest.x,leave);
-      const y=mix(ay+.042*h*level,dest.y-target,leave);
+      const {x,y,r,a,leave}=projection(t,this);
       const pull=1-curve(1.702,2.023,t);
       const dawn=curve(1.049,1.375,t)*(1-curve(1.416,1.958,t));
       const altitude=dest.size*(.43-.288)*curve(1.583,1.99,t);
@@ -445,16 +506,119 @@
   const screen=document.querySelector(".cut");
   if (!screen?.getContext("2d")) return;
 
-  // A single compact strip contains the complete performance. It becomes
-  // usable before a bank of large images could finish decoding. Keep it as
-  // the fallback for any exposure still in flight when the visitor clicks.
   const quiet=matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
   const save=navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType||"");
+  const section=document.querySelector("#work");
+  const heading=document.querySelector("#selected");
+  const art=document.querySelector(".model");
+  let scene=null, trigger, frame=0, then=0, requestedAt=0, moved=false, ended;
+
+  // The browser's video compositor delivers all 327 exposures without
+  // redrawing the ink, stars, armillary and planet on the main thread.
+  const wide="./assets/passage.mp4", phone="./assets/passage-phone.mp4";
+  const supported=document.createElement("video").canPlayType?.('video/mp4; codecs="avc1.64002A"');
+  let film=null, failed=false, timeout=0;
+  function source() {
+    if(save || !supported || failed || quiet.matches) return;
+    const ratio=document.documentElement.clientWidth/innerHeight;
+    if(ratio>=1.3 && ratio<=2.35) return wide;
+    if(ratio>=.39 && ratio<=.68) return phone;
+  }
+  function removeFilm() {
+    const {video,layer}=film;
+    film=null;
+    video.onerror=video.onplaying=video.onended=video.onwaiting=video.onpause=null;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    layer.remove();
+  }
+  function prepareFilm(file) {
+    const layer=document.createElement("div");
+    const video=document.createElement("video");
+    layer.className="passage-film";
+    layer.setAttribute("aria-hidden","true");
+    layer.hidden=true;
+    video.defaultMuted=video.muted=video.playsInline=true;
+    video.disablePictureInPicture=video.disableRemotePlayback=true;
+    video.preload="auto";
+    video.tabIndex=-1;
+    layer.append(video);
+    screen.before(layer);
+    film={file,video,layer};
+    video.onerror=()=>{
+      if(film?.video!==video) return;
+      if(ended) return unavailable();
+      failed=true;
+      removeFilm();
+      preload();
+    };
+    video.src=file;
+  }
+
+  // The clipped view is fitted once, then follows the original camera as
+  // it recedes. Only the final glint and its line to the HTML are drawn live.
+  class Film {
+    constructor({video,layer},view) {
+      this.video=video;
+      this.layer=layer;
+      this.view=view;
+      const w=video.videoWidth, h=video.videoHeight, span=hypot(w,h);
+      const {anchor,angle}=new DrawScene({w,h,unit:span/1650},{});
+      const dest=w<h ? {x:w*.5,y:h*.535,size:Math.round(w*.874*.98)}
+        : {x:w*.717,y:h*.54,size:Math.round(min(w*.867*.535*1.065,h*.82))};
+      this.recording={w,h,span,anchor,angle,dest};
+      const sx=view.w/w, sy=view.h/h;
+      const s=min(max(sx,sy),1.13*min(sx,sy));
+      this.start={s,x:(view.w-w*s)/2,y:(view.h-h*s)/2};
+      this.c=screen.getContext("2d");
+      this.arrival=new Arrival({w:screen.width,c:this.c,unit:hypot(screen.width,screen.height)/1650});
+      this.place(0);
+    }
+    place(q) {
+      const {start,recording:{dest},view}=this;
+      const fit=view.size/dest.size;
+      const s=mix(start.s,fit,q);
+      const x=mix(start.x,view.x-dest.x*fit,q);
+      const y=mix(start.y,view.y-dest.y*fit,q);
+      this.video.style.transform="translate3d("+x+"px,"+y+"px,0) scale("+s+")";
+      this.s=s;
+      this.x=x;
+      this.y=y;
+    }
+    paint(t) {
+      if(t<1.508) return;
+      const {view}=this;
+      if(!this.arrival.ready) {
+        const box=art.getBoundingClientRect();
+        view.x=box.left+box.width*.5;
+        view.y=box.top+box.height*.5;
+        view.size=box.width;
+      }
+      const p=projection(t,this.recording);
+      this.place(curve(1.56,1.995,t));
+      const {s,x,y}=this;
+      const cx=x+p.x*s, cy=y+(p.y+p.r)*s, r=p.r*s;
+      if(t>=1.77) {
+        // Register the live model under the fading film, even on a
+        // revisit after the visitor has rotated the globe.
+        art.style.visibility="visible";
+        art.style.transform="translate3d("+(cx-view.x)+"px,"+(cy-view.y)+"px,0) scale("+(r/(view.size*.288))+")";
+        this.layer.style.opacity=1-curve(1.77,2.087,t);
+      }
+      const k=screen.width/view.w;
+      if(t>=1.677) this.c.clearRect(0,0,screen.width,screen.height);
+      this.arrival.draw(t,cx*k,cy*k,r*k,true);
+    }
+  }
+
+  // Extreme aspect ratios and browsers without MP4 use the responsive
+  // canvas. The small strip provides every pose while close-ups decode.
   const images={}, requested=new Set();
   const keys=["openRefined","ready","strikeLong","ink","exitPose","windMax","armGoal","strikeLevel","visor","windDeep"];
   const constrained=navigator.deviceMemory<=2 || navigator.hardwareConcurrency<=2;
   const closeups=["openRefined","visor","gripA","gripB","ready","strikeLong","inkFollow"];
-  const order=[...new Set([...closeups,...keys,"inkDrive","inkCross",...DrawScene.names])];
+  const order=[...new Set([...closeups,"torso",...keys,"inkDrive","inkCross",...DrawScene.names])];
   if(!save && !constrained) order.splice(2,0,"brushwork");
   let active=0, next=0, interested=false;
   function load(key) {
@@ -482,6 +646,15 @@
     if(im.complete && pending) decode();
   }
   function preload() {
+    if(!ended) {
+      const file=source();
+      if(film && film.file!==file) removeFilm();
+      if(file) {
+        if(!film && (interested || document.readyState==="complete")) prepareFilm(file);
+        return;
+      }
+    }
+    if(film) return;
     if(quiet.matches) return;
     if(!requested.has("lite")) return load("lite");
     if(!images.lite && active) return;
@@ -500,18 +673,14 @@
     interested=true;
     preload();
   }
-  for(const link of document.querySelectorAll('a[href="#work"]:not(.skip)')) {
+  for(const link of document.querySelectorAll('.hero a[href="#work"]')) {
     link.addEventListener("pointerenter",anticipate,{once:true});
     link.addEventListener("focus",anticipate,{once:true});
   }
   quiet.addEventListener("change",preload);
+  window.addEventListener("load",preload,{once:true});
   window.addEventListener("resize",preload);
   preload();
-
-  const section=document.querySelector("#work");
-  const heading=document.querySelector("#selected");
-  const art=document.querySelector(".model");
-  let scene=null, trigger, frame=0, then=0, moved=false, ended;
   function land() {
     if (moved) return;
     moved=true;
@@ -525,10 +694,21 @@
     if(!ended) return;
     const done=ended;
     ended=null;
-    cancelAnimationFrame(frame);
+    if(scene?.video?.cancelVideoFrameCallback) scene.video.cancelVideoFrameCallback(frame);
+    else cancelAnimationFrame(frame);
+    clearTimeout(timeout);
     try { land(); } finally {
       scene?.arrival?.finish(natural===true);
       if(natural!==true && scene) window.portfolioSound?.cancelSlash?.();
+      if(film) {
+        const {video,layer}=film;
+        video.onplaying=video.onended=video.onwaiting=video.onpause=null;
+        layer.hidden=true;
+        layer.style.opacity="";
+        art.style.transform=art.style.visibility="";
+        video.pause();
+        if(video.readyState && !video.error) video.currentTime=0;
+      }
       scene=null;
       screen.hidden=true;
       screen.width=screen.height=1;
@@ -536,64 +716,119 @@
       document.body.classList.remove("preparing","cutting","arrived");
       window.projectArt?.reveal();
       done();
+      if(film && source()!==film.file) preload();
     }
   }
   let lastFrame=0;
-  function render(now) {
-    const t=scene.time(max(0,(now-then)/1000));
+  function queue() {
+    const video=scene.video;
+    frame=video?.requestVideoFrameCallback ? video.requestVideoFrameCallback(render) : requestAnimationFrame(render);
+  }
+  function render(now,decoded) {
+    if(!scene) return;
     try {
+      const elapsed=scene.video ? (decoded ? decoded.mediaTime+.5/fps : scene.video.currentTime)
+        : max(0,(now-then)/1000);
+      const t=Passage.prototype.time(elapsed);
       if(t>=end) return finish(true);
-      scene.adjustResolution(t,now-lastFrame);
+      scene.adjustResolution?.(t,now-lastFrame);
       lastFrame=now;
       if(t>=1.039) land();
-      if(t>=1.612) document.body.classList.add("arrived");
+      if(t>=1.612 && !document.body.classList.contains("arrived")) document.body.classList.add("arrived");
       scene.paint(t);
-      frame=requestAnimationFrame(render);
+      queue();
     } catch { finish(); }
+  }
+  function prepare() {
+    const model=window.projectArt?.prepare();
+    const w=document.documentElement.clientWidth, h=window.innerHeight;
+    const scale=min(devicePixelRatio||1,2,sqrt(1750000/(w*h)));
+    const box=art.getBoundingClientRect();
+    const x=box.left+box.width*.5, y=box.top-section.getBoundingClientRect().top+box.height*.5;
+    if(!box.width || !model) return;
+    screen.width=Math.round(w*scale);
+    screen.height=Math.round(h*scale);
+    return {x,y,w,h,size:box.width,scale,model};
+  }
+  function begin() {
+    document.body.classList.replace("preparing","cutting");
+    window.portfolioSound?.play("slash");
+    lastFrame=then=performance.now();
+    queue();
+  }
+  function unavailable() {
+    failed=true;
+    if(scene) return finish();
+    clearTimeout(timeout);
+    removeFilm();
+    preload();
+    waitForCels();
+  }
+  function playFilm() {
+    const {video,layer}=film;
+    const view=prepare();
+    if(!view) return finish();
+    const done=ended;
+    const fail=()=>{if(ended===done && film?.video===video) unavailable();};
+    video.onplaying=()=>{
+      clearTimeout(timeout);
+      if(!video.videoWidth || !video.videoHeight) return fail();
+      timeout=setTimeout(fail,1000*(duration-video.currentTime)+300);
+      if(scene) return;
+      try {
+        scene=new Film(film,view);
+        begin();
+      } catch { fail(); }
+    };
+    video.onended=()=>finish(true);
+    // An interrupted stream must never leave the sound running ahead or
+    // trap focus behind an inert hero.
+    video.onpause=()=>{if(video.paused && !video.ended && scene) finish();};
+    video.onwaiting=()=>{
+      if(!scene) return;
+      clearTimeout(timeout);
+      timeout=setTimeout(fail,150);
+    };
+    layer.hidden=false;
+    if(video.readyState<3 && !requested.has("lite")) load("lite");
+    timeout=setTimeout(fail,1000);
+    // Invoke play in the original click. Audio starts on "playing" only,
+    // after the decoder actually has frames to present.
+    try { video.play()?.catch(fail); } catch { fail(); }
+  }
+  function waitForCels() {
+    const done=ended;
+    function ready(now) {
+      if(ended!==done) return;
+      try {
+        if(images.lite || keys.every(k=>images[k])) {
+          const view=prepare();
+          if(!view) return finish();
+          const {x,y,size,scale,model}=view;
+          const dest={x:x*scale,y:y*scale,size:size*scale,points:model.xyz,mat:model.mat};
+          scene=new Passage(screen,images,art,dest);
+          scene.paint(scene.time(0));
+          begin();
+        } else if(active && now-requestedAt<1250) frame=requestAnimationFrame(ready);
+        else finish();
+      } catch { finish(); }
+    }
+    ready(performance.now());
   }
   function start(done) {
     if (ended) return;
-    ended=done;
     moved=false;
     try {
+      requestedAt=performance.now();
       anticipate();
+      ended=done;
       document.body.classList.add("preparing");
       trigger=document.querySelector("#home");
       trigger.inert=true;
       screen.hidden=false;
-      const since=performance.now();
-      function ready(now) {
-        if(ended!==done) return;
-        try {
-          if(images.lite || keys.every(k=>images[k])) play(images);
-          else if(active && now-since<1250) frame=requestAnimationFrame(ready);
-          else finish();
-        } catch { finish(); }
-      }
-      ready(since);
-    } catch { finish(); }
-  }
-  function play(cels) {
-    try {
-      document.body.classList.replace("preparing","cutting");
-      const model=window.projectArt?.prepare();
-      const w=document.documentElement.clientWidth, h=window.innerHeight;
-      const scale=min(devicePixelRatio||1,2,sqrt(1750000/(w*h)));
-      const box=art.getBoundingClientRect();
-      const y=box.top-section.getBoundingClientRect().top+box.height*.5;
-      const dest={
-        x:(box.left+box.width*.5)*scale, y:y*scale, size:box.width*scale,
-        points:model?.xyz, mat:model?.mat
-      };
-      if (!dest.size || !model) return finish();
-      screen.width=Math.round(w*scale);
-      screen.height=Math.round(h*scale);
-      scene=new Passage(screen,cels,art,dest);
-      scene.paint(scene.time(0));
-      window.portfolioSound?.play("slash");
-      lastFrame=then=performance.now();
-      frame=requestAnimationFrame(render);
-    } catch { finish(); }
+      if(film) playFilm();
+      else waitForCels();
+    } catch { ended=done; finish(); }
   }
   document.addEventListener("keydown",event=>{
     if (!ended) return;
@@ -602,6 +837,7 @@
     }
   });
   document.addEventListener("visibilitychange",()=>{ if(document.hidden) finish(); });
+  window.addEventListener("pagehide",finish);
   window.addEventListener("resize",finish);
   screen.addEventListener("pointerdown",finish);
   window.swordCut={start,finish};

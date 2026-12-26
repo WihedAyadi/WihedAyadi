@@ -81,7 +81,7 @@ html:has(.is-paused) { scroll-behavior: auto; }
 #model-help svg { width: 1.48rem; color: var(--gold); }
 #model-help .keys, .model:focus-visible + #model-help .hand { display: none; }
 .model:focus-visible + #model-help .keys { display: inline; }
-.cut {
+.cut, .passage-film {
   display: block;
   position: fixed;
   z-index: 40;
@@ -90,6 +90,18 @@ html:has(.is-paused) { scroll-behavior: auto; }
   height: 100%;
   touch-action: none;
 }
+.passage-film {
+  z-index: 39;
+  pointer-events: none;
+  overflow: hidden;
+  background: #080705;
+}
+.passage-film video {
+  display: block;
+  max-width: none;
+  transform-origin: top left;
+}
+body.preparing .passage-film { opacity: 0; }
 body.cutting, body:has(#game[open]) { overflow: hidden; }
 body.cutting .gallery { visibility: hidden; }
 body.cutting .intro, body.cutting .masthead, body.cutting .scroll-hint,
