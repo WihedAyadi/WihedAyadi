@@ -404,13 +404,17 @@
   function impact(c,m,t,angle,anchor,view) {
     const negative=t<1.014, age=ramp(.992,1.014,t),invert=ramp(1.014,1.039,t);
     c.fillStyle=negative?black:chalk;
-    c.globalAlpha=negative?1:.86*(1-ease(1.014,1.044,t));
+    c.globalAlpha=negative?1:.86*(1-ease(1.014,1.024,t));
     c.fillRect(-1000,-1000,2000,2000);
     c.globalAlpha=1;
     lines(c,m,t,angle,anchor,view,negative);
     const dx=99*age-111+69*invert;
-    const height=negative?139+59*age:229-16*invert;
+    // The ink tightens to a line as the gauntlet passes along the stroke.
+    const thin=ease(1.014,1.020,t);
+    const height=negative?139+59*age:229-16*invert-136*thin;
+    c.globalAlpha=1-.83*thin;
     c.drawImage(...(negative?m.ivory:m.brush),-1246+dx,-height*.5,2492,height);
+    c.globalAlpha=1;
   }
 
   // The ink lifts off the two moving faces of Passage.divide. Although
@@ -460,14 +464,14 @@
   }
 
   function rupture(c,m,t) {
-    const charge=ramp(1.022,1.065,t), peak=ease(1.033,1.059,t);
+    const charge=ramp(1.022,1.065,t), peak=ease(1.053,1.077,t);
     const pass=ramp(1.034,1.179,t);
     const decay=1-ease(1.071,1.174,t);
     const drive=ramp(1.025,1.130,t);
-    const height=209+144*peak-177*pass;
+    const height=77+276*peak-177*pass;
     if(!decay)return;
     if(t>=1.039 && t<1.126) {
-      c.globalAlpha=1-ease(1.068,1.126,t);
+      c.globalAlpha=(.17+.83*peak)*(1-ease(1.068,1.126,t));
       c.drawImage(...m.brush,-1206+371*pass,-height*.5,2492,height);
       c.globalAlpha=1;
     }

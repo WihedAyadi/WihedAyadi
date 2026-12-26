@@ -185,7 +185,7 @@
       if(opacity<=0) return;
       if(!this.paper) {
         const paper=surface(this.canvas,this.w,this.h);
-        this.draw.paint(paper.getContext("2d"),1.025,true);
+        this.draw.paint(paper.getContext("2d"),1.039,true);
         this.paper=paper.transferToImageBitmap?.() || paper;
       }
       c.save();
@@ -217,8 +217,11 @@
         shadows.addColorStop(0,"#050303");
         shadows.addColorStop(.22,"#120c08b8");
         shadows.addColorStop(1,"#00000000");
+        // The shadow spreads out from the hairline as the sheet opens.
+        c.globalAlpha=.12+.88*curve(1.052,1.076,t);
         c.fillStyle=shadows; c.fillRect(-size,0,size*2,h);
         c.drawImage(this.stroke,-this.stroke.width/2,-this.stroke.height/2);
+        c.globalAlpha=1;
         c.fillStyle="#ffca65"; c.fillRect(-size,0,2*size,side*u*2.2);
         c.restore();
       }
@@ -416,11 +419,11 @@
     paint(t) {
       const {c,w,h}=this;
       c.clearRect(0,0,w,h);
-      // The black hit fills the canvas. On the reverse, hold the exact
-      // same impression that separates into two sheets at the seam.
+      // The black hit fills the canvas. On the reverse the shoulder drives
+      // the hilt down the cut. Only the last impression breaks into pieces.
       if(t<.992) this.draw.paint(c,t);
       else if(t<1.039) {
-        if(t>=1.014) this.plate(1);
+        if(t>=1.014) this.draw.paint(c,t,true);
       } else {
         this.horizon(t);
         if(t<1.51) this.divide(t);
@@ -444,8 +447,8 @@
   const images={}, requested=new Set();
   const keys=["openRefined","ready","strikeLong","ink","exitPose","windMax","armGoal","strikeLevel","visor","windDeep"];
   const constrained=navigator.deviceMemory<=2 || navigator.hardwareConcurrency<=2;
-  const closeups=["openRefined","visor","gripA","gripB","ready","strikeLong","ink"];
-  const order=[...new Set([...closeups,...keys,...DrawScene.names])];
+  const closeups=["openRefined","visor","gripA","gripB","ready","strikeLong","inkFollow"];
+  const order=[...new Set([...closeups,...keys,"inkDrive","inkCross",...DrawScene.names])];
   if(!save && !constrained) order.splice(2,0,"brushwork");
   let active=0, next=0, interested=false;
   function load(key) {

@@ -11,7 +11,10 @@
   const pulse=(a,b,c,d,t)=>ease(a,b,t)*(1-ease(c,d,t));
 
   // Scene time, exposure, then the guard and the mouth of the scabbard.
-  // After clearance, the second point follows the tip of the steel.
+  // After clearance the second point follows the tip or the frame edge.
+  // On the reverse, register the whole painting to the contact line.
+  const strike=[.932,"strikeLong",1261,376,53,925];
+  const reverse=ms=>1.014+(ms-1785)/3200;
   const sheet=[
     [-.480,"openRefined"],[-.278,"gripA"],[-.202,"gripB"],[-.112,"ready"],
     [ .122,"earlyA",    831,699, 695,725],
@@ -31,8 +34,12 @@
     [ .848,"windStrike",1203,231,120,-152],
     [ .880,"strikeLevel",1223,273,29,278],
     [ .908,"strikeStart",1264,315,27,582],
-    [ .932,"strikeLong",1261,376,53,925],
-    [ .992,"ink",       1261,376,53,925]
+    strike,
+    [ .992,"ink",       1261,376,53,925],
+    // Guard x at the start and end of each exposure, then camera zoom.
+    [reverse(1793),"inkDrive", 996,517,17,941,1000,974,1.087],
+    [reverse(1827),"inkCross", 679,639, 0,910, 653,627,1.124],
+    [reverse(1861),"inkFollow",360,753, 0,917, 343,334,1.133]
   ];
 
   class DrawScene {
@@ -50,7 +57,12 @@
       this.surface=surface;
       this.portrait=DrawScene.needsWorld(scene.w,scene.h);
       this.narrow=ease(1.61,.54,scene.w/scene.h);
-      this.exposures=art.lite ? sheet : sheet.filter(frame=>art[frame[1]]);
+      const bank=art.lite;
+      this.cell=bank && (bank.naturalWidth||bank.width)/4;
+      const rows=bank && Math.round((bank.naturalHeight||bank.height)/(this.cell*9/16));
+      // A cached six-row strip ends at 'ink'. Its final tile was blank.
+      const count=rows===6 ? 23 : rows*4;
+      this.exposures=sheet.filter((frame,i)=>i<count || art[frame[1]]);
       this.worldPlate=art.world;
       let seed=48;
       const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -72,8 +84,8 @@
         x+(u*cos(angle)-v*sin(angle))*scale,
         y+(u*sin(angle)+v*cos(angle))*scale
       ];
-      this.hilt=project(1261,376);
-      this.tip=project(53,925);
+      this.hilt=project(strike[2],strike[3]);
+      this.tip=project(strike[4],strike[5]);
       const [gx,gy]=this.hilt, [tx,ty]=this.tip;
       this.angle=atan2(gy-ty,gx-tx);
       this.anchor=[mix(gx,tx,.36),mix(gy,ty,.36)];
@@ -448,6 +460,17 @@
       c.restore();
     }
 
+    follow(c,t,frame) {
+      const [start,,gx,gy,tx,ty,from,to,zoom]=frame;
+      const next=sheet[sheet.indexOf(frame)+1];
+      const u=ramp(start,next?.[0] ?? 1.039,t);
+      const x=mix(from,to,next ? u : 1-(1-u)**2);
+      const [,,ax,ay,bx,by]=strike;
+      const y=ay+(x-ax)*(by-ay)/(bx-ax);
+      const turn=atan2(ay-by,ax-bx)-atan2(gy-ty,gx-tx);
+      c.translate(x,y); c.rotate(turn); c.scale(zoom,zoom); c.translate(-gx,-gy);
+    }
+
     paint(c,t,paper=false) {
       const {unit}=this;
       const {x,y,scale,angle,top,height,panel,gutter}=this.camera(t);
@@ -477,12 +500,12 @@
         }
         c.beginPath(); c.rect(0,top,W,height); c.clip();
       }
+      if(frame[6]) this.follow(c,t,frame);
       const plate=this.plates[frame[1]];
       if(plate) c.drawImage(plate,0,0,W,H);
       else {
-        const bank=this.plates.lite;
-        const dx=(bank.naturalWidth||bank.width)/4, dy=(bank.naturalHeight||bank.height)/6;
-        c.drawImage(bank,i%4*dx,Math.floor(i/4)*dy,dx,dy,0,0,W,H);
+        const cell=sheet.indexOf(frame), dx=this.cell, dy=dx*9/16;
+        c.drawImage(this.plates.lite,cell%4*dx,Math.floor(cell/4)*dy,dx,dy,0,0,W,H);
       }
       if(!paper) this.light(c,t,frame);
       c.restore();
