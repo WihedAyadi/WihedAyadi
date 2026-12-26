@@ -7,8 +7,10 @@
   </a>
 </p>
 
-**[Download my interactive portfolio](https://github.com/WihedAyadi/WihedAyadi/raw/refs/heads/main/profile/Wihed-Ayadi.zip)** (ZIP,&nbsp;11.7&nbsp;MB). Unzip and open **Wihed-Ayadi.html** in your browser.<br>
-**[Download The Cut](https://github.com/WihedAyadi/WihedAyadi/raw/refs/heads/main/profile/the-cut.mp4)** (MP4,&nbsp;8.4&nbsp;MB) · 1080p60 with stereo sound
+**[Open my portfolio](https://wihed-ayadi.beneficialanchovy8.chatgpt.site)** · Turn on sound and choose **Explore work** to watch the knight draw his sword.
+
+[Download the offline portfolio](https://github.com/WihedAyadi/WihedAyadi/raw/refs/heads/main/profile/Wihed-Ayadi.zip) (ZIP,&nbsp;28.1&nbsp;MB). Unzip and open **Wihed-Ayadi.html** in your browser.<br>
+[Download The Cut](https://github.com/WihedAyadi/WihedAyadi/raw/refs/heads/main/profile/the-cut.mp4) (MP4,&nbsp;8.4&nbsp;MB) · 1080p60 with stereo sound
 
 I’m **Wihed Ayadi**, a developer with an engineering degree. I wrote my master’s thesis in industrial engineering.
 
