@@ -516,13 +516,16 @@
   // The browser's video compositor delivers all 327 exposures without
   // redrawing the ink, stars, armillary and planet on the main thread.
   const wide="./assets/passage.mp4", phone="./assets/passage-phone.mp4";
+  const tablet="./assets/passage-tablet.mp4";
   const supported=document.createElement("video").canPlayType?.('video/mp4; codecs="avc1.64002A"');
   let film=null, failed=false, timeout=0;
   function source() {
     if(save || !supported || failed || quiet.matches) return;
     const ratio=document.documentElement.clientWidth/innerHeight;
-    if(ratio>=1.3 && ratio<=2.35) return wide;
-    if(ratio>=.39 && ratio<=.68) return phone;
+    // Split near the geometric means of adjacent aspect ratios to limit cropping.
+    if(ratio>=1.26 && ratio<=2.35) return wide;
+    if(ratio>=.39 && ratio<=.65) return phone;
+    if(ratio>.65 && ratio<1.26) return tablet;
   }
   function removeFilm() {
     const {video,layer}=film;
