@@ -8,6 +8,7 @@
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
   let context, volume, musicGain, bed, enabled = false, initialized = false;
   const samples = new Map();
+  const loading = new Map();
   const playing = new Set();
   let failureTimer, slash;
   const musicLevel = .25;
@@ -52,7 +53,11 @@
     if (initialized) return;
     initialized = true;
     const names = ["clasp","draw","sever","sweep","glint","open","ring","unlock"];
-    for (const n of names) decode(n, "./assets/sound/" + n + ".mp3").catch(unavailable);
+    for (const n of names) {
+      const ready = decode(n, "./assets/sound/" + n + ".mp3").catch(unavailable);
+      loading.set(n, ready);
+      ready.then(() => loading.delete(n));
+    }
     await decode("astral", "./assets/astral.mp3");
     bed = context.createBufferSource();
     bed.buffer = samples.get("astral");
@@ -93,10 +98,24 @@
     }
   }
 
+  function release(group) {
+    if (group.pending || group.sources.size) return;
+    group.bus.disconnect();
+    if (slash === group) slash = null;
+  }
+
   function voice(group, name, delay, level, speed=1, offset=0, hold=0, fade=.18, pan=0) {
     const buffer = samples.get(name);
     if (!enabled || !buffer) return;
-    const start = (group?.start ?? context.currentTime) + delay;
+    const now = context.currentTime;
+    const cue = (group?.start ?? now) + delay;
+    const start = Math.max(cue, now);
+    // Opting in and starting the cut together can leave a download in flight.
+    // Join the effect at the current frame, never replay a missed attack.
+    if (start > cue) {
+      offset += (start-cue)*speed;
+      if (offset >= buffer.duration || (hold && start+.004 >= cue+hold)) return;
+    }
     const output = group?.bus || volume;
     const source = context.createBufferSource();
     source.buffer = buffer;
@@ -112,10 +131,10 @@
     gain.gain.setValueAtTime(0,start);
     gain.gain.linearRampToValueAtTime(level,start+.004);
     if (hold) {
-      gain.gain.setValueAtTime(level,start+hold);
-      gain.gain.linearRampToValueAtTime(0,start+hold+fade);
+      gain.gain.setValueAtTime(level,cue+hold);
+      gain.gain.linearRampToValueAtTime(0,cue+hold+fade);
       source.start(start,offset);
-      source.stop(start+hold+fade+.005);
+      source.stop(cue+hold+fade+.005);
     } else source.start(start,offset);
     playing.add(source);
     group?.sources.add(source);
@@ -123,10 +142,7 @@
       source.disconnect();
       gain.disconnect();
       playing.delete(source);
-      if (group && group.sources.delete(source) && !group.sources.size) {
-        group.bus.disconnect();
-        if (slash === group) slash = null;
-      }
+      if (group && group.sources.delete(source)) release(group);
     };
   }
 
@@ -152,27 +168,39 @@
     switch (cue) {
       case "slash": {
         cancelSlash();
-        slash = {start:now, bus:context.createGain(), sources:new Set()};
-        const hit = (...args) => voice(slash,...args);
-        // The lock closes at .278. The blade catches the light at 1.054.
-        hit("clasp",0,.181,1,.03,.404,.154);
-        hit("draw",.535,.265,.67,.07,.633,.21);
-        hit("glint",.88,5.2,.52,0,.26,.17,.28);
-        // Align the low sweep and the first crack with the split, using
-        // their measured transient offsets in the original recordings.
-        const impact = 1.519;
-        hit("sweep",impact-.316/.94,.66,.94);
-        hit("sever",impact-.088/.85,.36,.85,0,.36,.43);
-        // Tune the brass overtones to the D and A in the ambient bed.
-        hit("unlock",2.01,.103,.377,.05,.47,.87);
-        if (!slash.sources.size) { slash = null; break; }
-        slash.bus.connect(volume);
+        const group = {start:now, bus:context.createGain(), sources:new Set(), pending:0};
+        slash = group;
+        const hit = (name,...args) => {
+          const ready = loading.get(name);
+          if (!ready) return voice(group,name,...args);
+          group.pending++;
+          ready.then(() => {
+            group.pending--;
+            if (slash === group) voice(group,name,...args);
+            release(group);
+          });
+        };
+        // The lock, drawn steel and visor accents are printed into two stems.
+        hit("clasp",0,.285);
+        hit("draw",.49,.333);
+        hit("glint",1.390-.086/.625,7.2,.625,0,.156,.105,.18);
+        // The edge sweeps right to left, cuts out on black at 1.710,
+        // cracks on white at 1.785, then ruptures the horizon at 1.865.
+        hit("sever",1.375,.811);
+        hit("sweep",1.872-.077/.88,.18,.88,.239,.24,.44);
+        // Let the ringing steel decay into the returning music.
+        hit("unlock",2.132,.081,.377,.05,.36,.79);
+        if (!group.sources.size && !group.pending) { slash = null; break; }
+        group.bus.connect(volume);
         const music = musicGain.gain;
         music.cancelScheduledValues(now);
-        music.setValueAtTime(musicLevel,now+1.14);
-        music.linearRampToValueAtTime(.093,now+1.43);
-        music.setValueAtTime(.093,now+1.725);
-        music.linearRampToValueAtTime(musicLevel,now+2.49);
+        music.setValueAtTime(musicLevel,now+1.052);
+        music.linearRampToValueAtTime(.087,now+1.234);
+        music.setValueAtTime(.087,now+1.531);
+        music.linearRampToValueAtTime(.004,now+1.702);
+        music.setValueAtTime(.004,now+1.885);
+        music.linearRampToValueAtTime(.103,now+2.275);
+        music.linearRampToValueAtTime(musicLevel,now+2.988);
         break;
       }
       case "open": note("open",0,.32,.65,.06,1.4); break;
