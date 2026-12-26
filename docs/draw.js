@@ -1,5 +1,5 @@
-/* One complete painting per exposure. Move the camera and the reflected
-   light between frames. Coordinates use the original 1672 × 941 field. */
+/* Articulated sword and two armour layers in the original 1672 × 941 field.
+   All poses are sampled at the presentation time, including subframes. */
 (() => {
   "use strict";
   const {PI,sin,cos,hypot,atan2,min,max,abs} = Math;
@@ -42,6 +42,135 @@
     [reverse(1861),"inkFollow",360,753, 0,917, 343,334,1.133]
   ];
 
+
+  // Each contour follows a physical joint or an occluding edge of the
+  // armour. The painted plates are rigid. Sword and scabbard have separate
+  // pivots and a depth test at the throat until the point clears the lip.
+  function contour(svg) {
+    const p=svg.match(/-?\d+/g).map(Number);
+    let x=W,y=H,r=0,b=0;
+    for(let i=0;i<p.length;i+=2) {
+      x=min(x,p[i]); y=min(y,p[i+1]); r=max(r,p[i]); b=max(b,p[i+1]);
+    }
+    return {svg,x,y,w:min(W,r)-x,h:min(H,b)-y};
+  }
+  const openHandle=contour("M761 687 L1026 659 1057 637 1104 668 1067 717 1026 698 761 731Z");
+  const steel=contour("M358 745 Q395 721 506 681 L1278 421 Q1324 396 1255 337 Q1220 317 1210 283 C1249 321 1287 298 1324 352 Q1349 381 1377 361 L1366 389 1391 391 1395 439 1410 452 Q1369 452 1366 508 C1354 555 1311 547 1307 611 C1285 542 1350 505 1310 457 L1110 525 910 586 610 680 510 708 Q391 744 358 745Z");
+  const contact=contour("M52 926 Q85 900 193 846 L655 627 905 515 1183 396 Q1245 364 1180 321 Q1147 300 1111 306 Q1174 269 1241 322 Q1256 336 1271 331 L1273 342 1307 347 1299 418 Q1306 489 1233 542 Q1303 454 1227 423 L1005 519 805 606 455 757 192 871 Q90 922 52 926Z");
+  const upper=contour("M1138 494 Q1250 403 1398 451 Q1472 560 1411 638 Q1276 662 1152 574Z");
+  const shoulder=contour("M1070 448 Q1088 333 1188 336 Q1293 332 1374 516 Q1243 474 1101 525Z");
+  const train=contour("M0 281 C104 320 76 192 215 170 C284 157 310 173 338 175 C439 177 451 204 520 239 Q558 246 624 311 L618 369 Q509 369 370 504 Q261 549 200 576 L0 710 0 481 C46 516 107 480 139 400 Q196 311 316 309 Q360 305 416 323 Q303 276 160 325 Q53 360 0 337Z");
+  const hem=contour("M0 486 C94 428 124 394 242 416 S341 438 428 428 L372 504 263 537 0 688Z");
+  // Leave a little painted leather behind each plate to cover the moving
+  // elbow. Grip centres are measured in the unscaled 1672 x 941 field.
+  const forearms=[
+    [1002,564,1411,566,1002,564,"M819 646 C823 609 860 554 882 543 Q1015 490 1110 492 Q1148 462 1247 494 Q1328 499 1376 475 C1454 403 1588 516 1541 598 Q1462 727 1309 654 L1199 588 Q1144 573 1103 578 C1063 595 1040 664 1018 658 Q1009 653 1059 565 Q1015 573 983 647 C938 711 957 609 1007 559 Q963 558 920 646 C876 696 863 640 935 559 Q892 569 855 628 Q835 656 819 646Z"],
+    [954,635,1362,621,954,635,"M782 697 Q772 568 1014 564 Q1035 545 1106 563 Q1227 569 1289 526 C1417 431 1545 612 1460 682 Q1388 766 1233 694 Q1172 672 1092 666 L1032 664 Q999 659 985 701 C956 774 924 721 970 646 C927 662 944 751 907 749 Q884 741 914 649 C864 665 885 749 844 745 Q826 738 850 646 Q838 627 817 674 Q795 706 782 697Z"],
+    [741,703,1334,673,1076,668,"M777 694 L784 665 Q800 617 871 613 Q964 571 1068 623 Q1116 615 1183 617 Q1227 594 1246 599 C1411 477 1526 687 1420 749 Q1369 798 1193 751 L1055 726 Q977 742 925 759 L825 767 792 725Z"],
+    [742,704,1323,673,1076,640,"M771 684 L787 660 Q792 611 839 607 Q852 588 948 596 Q972 600 984 642 L1033 629 1065 605 1124 632 1187 619 Q1208 604 1221 605 Q1328 519 1421 601 C1485 683 1441 805 1271 783 L1188 768 971 763 Q890 758 844 786 L812 778 791 729 774 727Z"],
+    [830,699,1377,662,1169,637,"M855 672 L875 659 Q876 612 912 606 Q958 578 1017 593 Q1050 590 1065 636 L1124 623 1161 599 1200 613 1244 602 C1336 450 1537 594 1490 713 Q1463 794 1276 759 L1131 746 922 779 893 752 884 718 865 721Z"],
+    [935,675,1377,638,1252,605,"M963 648 L971 627 Q979 596 999 590 Q1086 554 1128 578 Q1147 584 1151 613 L1209 599 1244 570 1263 578 C1412 409 1548 611 1477 702 Q1428 809 1188 714 L1072 719 1016 747 987 743 967 699Z"],
+    [1055,621,1408,691,1366,545,"M1080 596 L1095 586 Q1097 539 1134 536 Q1216 488 1257 534 L1263 552 1329 535 1356 511 1418 532 1362 586 1326 569 1300 581 Q1371 622 1439 620 C1561 618 1565 842 1406 822 Q1332 807 1248 709 L1156 679 1110 682 1097 644 1087 646Z"],
+    [1136,565,1451,675,1496,493,"M1168 547 L1200 527 Q1200 474 1246 471 Q1308 441 1361 475 L1374 505 1445 480 1486 454 1557 483 1506 535 1462 513 1416 536 Q1509 581 1553 586 C1616 608 1598 790 1498 793 C1329 819 1359 666 1264 641 Q1188 670 1191 588 L1178 587Z"],
+    [1139,545,1455,628,1504,422,"M1167 523 L1212 504 Q1202 434 1260 427 Q1321 395 1367 407 Q1392 411 1399 446 L1451 414 1494 385 1551 406 1508 463 1472 458 1431 480 C1484 523 1588 524 1581 634 C1570 774 1349 766 1332 607 Q1315 575 1294 582 Q1233 620 1211 557 L1178 567Z"],
+    [1200,529,1461,608,1546,406,"M1224 502 L1253 486 Q1246 428 1288 412 Q1397 361 1429 422 L1494 398 1536 368 1594 388 1558 444 1505 441 1461 459 Q1487 492 1534 512 C1639 573 1556 746 1445 715 Q1361 704 1354 583 L1348 561 Q1290 604 1271 547 L1236 563Z"],
+    [1260,478,1487,606,1576,380,"M1281 455 L1303 441 Q1294 368 1350 360 Q1446 322 1473 394 L1529 371 1568 343 1623 365 1588 419 1547 412 1480 437 Q1489 481 1541 523 C1643 574 1562 766 1459 739 Q1387 715 1386 593 L1376 526 Q1324 549 1318 499 L1297 510Z"],
+    [1341,416,1500,603,1628,338,"M1363 391 L1378 382 Q1374 304 1462 303 Q1529 294 1546 345 L1591 329 1615 309 1667 327 1636 377 1602 371 1548 385 Q1555 457 1598 554 C1646 660 1501 804 1423 677 Q1401 631 1432 467 Q1392 487 1384 445 L1370 441Z"],
+    [1308,399,1496,568,1615,321,"M1335 379 L1343 365 Q1338 296 1400 292 Q1482 269 1510 329 L1573 315 1606 291 1660 310 1624 361 1586 353 1518 371 Q1521 425 1587 502 C1642 582 1544 727 1434 678 Q1382 647 1413 458 Q1370 458 1367 429 L1344 430Z"],
+    [1287,291,1499,526,1603,238,"M1311 270 L1331 264 Q1331 200 1372 200 Q1495 174 1498 242 L1565 228 1594 210 1644 232 1611 275 1574 268 1501 285 Q1545 355 1580 435 C1682 662 1397 689 1398 543 L1408 390 1397 359 Q1341 362 1333 313 L1314 315Z"],
+    [1247,267,1493,513,1549,235,"M1271 245 L1295 245 Q1299 195 1327 190 Q1443 161 1457 231 L1512 222 1545 204 1592 231 1554 270 1516 261 1463 270 C1482 327 1571 375 1594 459 C1651 610 1453 696 1398 567 Q1409 400 1347 338 Q1296 333 1296 290 L1273 294Z"],
+    [1207,185,1453,513,1487,237,"M1231 151 L1256 160 Q1273 125 1314 141 Q1415 141 1405 204 L1455 209 1493 202 1525 243 1482 273 1449 252 1402 246 C1456 351 1540 376 1573 509 C1607 693 1350 693 1344 515 Q1348 366 1281 288 Q1240 271 1241 222 L1228 220Z"],
+    null,
+    [1198,116,1306,439,1427,274,"M1219 105 L1233 112 Q1250 89 1290 97 Q1393 108 1358 203 L1402 241 1446 253 1457 296 1414 304 1392 271 1353 248 C1347 307 1421 409 1364 477 C1335 537 1228 636 1173 628 Q1151 633 1144 535 L1190 438 1207 405 1225 358 Q1252 318 1247 237 Q1195 194 1213 166 L1204 161Z"],
+    [1203,231,1388,436,1489,311,"M1221 222 L1253 229 Q1260 186 1305 200 Q1386 197 1399 234 L1402 269 1461 290 1492 281 1529 316 1484 346 1453 321 1409 309 C1508 365 1508 513 1414 528 Q1284 527 1293 363 Q1232 319 1230 300 L1237 267 1223 269Z"],
+    [1223,273,1410,481,1498,272,"M1244 251 L1252 249 Q1260 193 1329 207 Q1402 208 1410 255 L1463 255 1497 238 1538 274 1493 310 1459 297 1419 297 C1569 379 1578 609 1433 604 C1307 578 1324 472 1303 376 Q1243 364 1251 302 L1237 300Z"],
+    [1264,315,1431,432,1536,259,"M1280 282 L1275 267 Q1296 209 1394 211 Q1413 216 1428 253 L1492 251 1529 227 1576 253 1541 300 1497 291 1454 298 C1593 376 1557 531 1414 537 Q1319 530 1326 387 Q1290 370 1297 327 L1279 328Z"],
+    [1261,376,1440,439,1523,219,"M1273 360 L1282 349 Q1250 289 1300 265 Q1390 193 1418 259 L1483 226 1502 190 1556 206 1542 252 1500 254 1447 286 C1632 340 1602 530 1459 539 Q1360 539 1353 424 Q1316 422 1303 387 L1284 400Z"]
+  ];
+  // Near hand on the scabbard, grouped with its vambrace. Its second
+  // anchor stays at the shoulder as the free arm drops out of frame.
+  const scabbards=[
+    [708,725,311,621,"M0 839 L304 762 C216 719 121 592 319 506 L398 489 Q547 516 520 628 L459 660 Q531 662 550 704 L681 666 Q698 663 719 784 L571 820 Q567 890 407 859 L0 969Z"],
+    [678,704,280,615,"M0 819 L260 744 C167 702 130 573 228 540 Q303 480 391 489 L481 621 449 636 Q504 626 527 681 L651 641 Q676 649 690 770 L542 808 Q504 865 367 851 L0 957Z"],
+    [569,731,260,635,"M0 828 L213 769 Q69 560 287 496 L389 501 413 629 367 670 Q413 684 425 715 L553 675 Q568 677 582 791 L438 831 Q435 872 289 888 L0 965Z"],
+    [536,740,272,627,"M0 837 L201 782 Q69 541 329 495 L445 504 416 640 370 692 Q398 703 402 729 L526 687 Q540 701 558 791 L416 831 Q390 888 243 885 L0 968Z"],
+    [457,746,236,622,"M0 825 L114 784 Q96 729 119 678 Q145 514 316 512 L421 520 423 632 292 703 311 736 444 691 Q461 705 477 796 L328 843 Q347 886 167 890 L0 938Z"],
+    [350,764,215,641,"M0 819 L53 802 Q32 753 69 701 L134 599 Q152 503 322 505 L421 513 426 639 213 718 239 753 337 712 Q358 719 369 813 L249 850 Q275 905 85 896 L0 923Z"],
+    [310,867,210,662,"M0 900 L30 899 Q14 782 88 733 L136 649 Q173 567 316 533 L402 552 439 629 180 798 208 850 297 816 Q317 842 324 909 L0 992Z"],
+    [312,904,231,701,"M0 902 L20 898 Q36 788 103 749 L151 675 Q175 569 330 542 L429 550 425 672 177 825 213 878 301 853 Q330 910 324 944 L0 977Z"],
+  ];
+  const relaxed=contour("M409 500 Q479 470 641 513 L532 941 203 941 L230 881 Q247 793 318 740 L373 628 368 608 412 559 381 560Z");
+  const leftUpper=contour("M187 566 Q231 501 329 512 Q396 473 516 504 L600 519 Q628 607 431 638 L279 690 Q176 656 187 566Z");
+  const leftShoulder=contour("M379 515 Q450 340 583 339 Q699 336 694 482 L666 526 Q625 489 562 506 Q462 476 379 515Z");
+  for(const part of [...forearms,...scabbards]) if(part) part[part.length-1]=contour(part.at(-1));
+
+  // Time, guard, sword pitch, projected length and distance to the throat.
+  // The scabbard and point part company once the full length is exposed.
+  const motion=[
+    [-.480,751,704,-.215,1037,51],[-.23,751,704,-.215,1037,51],
+    [-.13,752,708,-.217,1037,51],[-.032,752,704,-.222,1037,51],
+    [.067,764,706,-.227,1037,63],[.161,834,693,-.230,1037,134],
+    [.236,944,665,-.244,1037,247],[.296,1046,620,-.265,1037,359],
+    [.353,1113,575,-.285,1037,470],[.405,1164,542,-.3,1037,617],
+    [.45,1212,514,-.309,1037,745],[.501,1289,457,-.323,1037,897],
+    [.543,1333,416,-.325,1037,1047],[.581,1325,396,-.3,1044,1084],
+    [.651,1277,306,-.155,1096,1127],[.685,1249,260,-.03,1112,1127],
+    [.727,1217,204,.14,1095,1127],[.757,1201,168,.292,1091,1127]
+  ];
+  // Distance to the pommel shortens as the foreshortened fist comes
+  // forward. Register each gauntlet by its guard and pommel, so the grip
+  // follows the blade through the successive elbow and finger drawings.
+  const reach=[
+    [-.229,338,.09],[-.155,337,.08],[-.04,343,.043],
+    [.187,335,.037],[.318,338,.013],[.422,351,-.002],[.474,333,.003],
+    [.563,299,.03],[.649,311,-.007],[.733,290,-.021],[.801,284,.011],
+    [.867,290,-.014],[.917,281,-.043],[.932,302,-.072]
+  ];
+  const release=[
+    [.539,351,754],[.556,326,779],[.584,304,838],[.622,305,939],[.667,367,1087]
+  ];
+  const clasp=[
+    [-.48,1031,506],[-.391,1026,512],[-.285,981,586],
+    [-.244,945,637],[-.20,905,682],[-.155,899,682],[-.1,890,688]
+  ];
+  const descent=[
+    [.801,1189,103,.606,1080],[.823,1197,134,.531,1097],
+    [.856,1207,213,.349,1141],[.883,1228,269,.072,1195],
+    [.906,1252,304,-.162,1248],[.932,1261,376,atan2(-549,1208),hypot(549,1208)]
+  ];
+
+  // Time-aware cubic Hermite tangents avoid a stop at each joint key.
+  function sample(track,t) {
+    if(t<=track[0][0])return track[0];
+    let i=1;
+    while(i<track.length && track[i][0]<t)i++;
+    if(i===track.length)return track[i-1];
+    const a=track[i-1],b=track[i],p=track[i-2]||a,n=track[i+1]||b;
+    const dt=b[0]-a[0],u=(t-a[0])/dt,v=1-u;
+    const result=[t];
+    for(let k=1;k<a.length;k++) {
+      const s=(b[k]-p[k])/(b[0]-p[0]),d=(n[k]-a[k])/(n[0]-a[0]);
+      result.push(mix(a[k],b[k],u*u*(1+2*v))+dt*u*v*(s*v-d*u));
+    }
+    return result;
+  }
+  function position(t) {
+    const [,gx,gy,a,len,throat]=sample(t>=.801?descent:motion,t);
+    const d=throat==null?len:min(throat,len);
+    const ca=cos(a),sa=sin(a);
+    const [,lipX,lipY]=t<.539?[0,gx-ca*throat,gy-sa*throat]:sample(release,t);
+    return {gx,gy,a,len,d,tx:gx-ca*d,ty:gy-sa*d,
+      lipX,lipY};
+  }
+  // The ink reverse is a second setup on the opposite side of the cut.
+  // Record the three shortened projections along the very same tangent.
+  const reverseSleeve=contour("M767 526 Q813 394 925 358 Q1027 341 1085 478 Q1086 561 1039 585 L906 613 Q807 618 767 526Z");
+  const impressions=[
+    contour("M0 929 L929 525 Q968 504 933 469 Q903 444 864 446 Q921 411 1007 476 Q1014 446 1036 418 Q1075 355 1140 359 L1166 393 1261 353 1274 319 1327 334 1312 387 1274 377 1200 429 1214 456 Q1394 391 1448 514 C1478 656 1332 742 1164 649 L1061 568 1041 562 Q1044 646 959 681 Q1037 599 966 561 L0 960Z"),
+    contour("M0 889 L597 650 Q673 622 550 544 L512 551 Q565 493 683 582 L697 560 Q752 438 959 509 L1017 480 C1104 382 1228 382 1296 445 C1369 556 1244 716 1086 653 L941 599 820 680 738 715 724 686 Q727 768 637 816 Q711 714 635 683 L0 934Z"),
+    contour("M0 895 L289 763 Q335 678 199 664 Q252 613 362 693 L398 682 Q408 609 504 608 Q621 576 667 525 Q732 473 792 451 Q786 437 824 409 Q813 406 857 369 C945 291 1061 325 1097 445 Q1134 485 1099 553 L1077 527 Q1084 615 952 622 Q937 624 923 610 Q875 679 778 699 Q746 718 600 709 Q576 771 436 811 L414 794 Q423 893 347 936 Q421 826 331 803 L0 946Z")
+  ];
+
   class DrawScene {
     static sheet=sheet;
     static names=sheet.map(frame=>frame[1]);
@@ -59,6 +188,7 @@
       this.narrow=ease(1.61,.54,scene.w/scene.h);
       const bank=art.lite;
       this.cell=bank && (bank.naturalWidth||bank.width)/4;
+      this.rig=!!art.torso||this.cell===656;
       const rows=bank && Math.round((bank.naturalHeight||bank.height)/(this.cell*9/16));
       // A cached six-row strip ends at 'ink'. Its final tile was blank.
       const count=rows===6 ? 23 : rows*4;
@@ -69,9 +199,7 @@
       this.motes=Array.from({length:131},(_,i)=>{
         const q=random(), u=random(), v=random();
         const birth=i<99 ? .122+random()*.401 : .511+random()*.031;
-        let index=4;
-        while(sheet[index+1][0]<birth) index++;
-        const [,,,,x,y]=sheet[index];
+        const {tx:x,ty:y}=position(birth);
         const velocity=243+q*762;
         const a=(i%2?-1:1)*(.17+1.4*u)-.29+(i%7===0||i>=99?PI:0);
         return {
@@ -317,13 +445,13 @@
     // Individual strands peel off the arc, drift and go out after impact.
     wake(c,t,frame) {
       const up=t<.757;
-      const [time,,gx,gy,tx,ty]=frame;
+      const {gx,gy,tx,ty}=position(t);
       if(t<.627 || t>=.97 || !gx) return;
       const index=sheet.indexOf(frame);
-      const [,,hx,hy,px,py]=sheet[index-1];
+      const {gx:hx,gy:hy,tx:px,ty:py}=position(max(up?.578:.801,t-(up?.038:.025)));
       const theta=atan2(gy-ty,gx-tx), s=sin(theta), b=cos(theta);
       const length=hypot(gx-tx,gy-ty);
-      const f=ramp(time,sheet[index+1][0],t);
+      const f=up?ramp(.627,.757,t):ramp(.801,.966,t);
       const fall=ease(.932,.97,t);
       const force=up ? .21*pulse(.62,.671,.709,.767,t) : pulse(.808,.898,.934,.97,t);
       const heat=up?force:pulse(.803,.875,.935,.969,t);
@@ -418,7 +546,7 @@
       if(frame[1]==="visor") return this.visor(c,t);
       this.wake(c,t,frame);
       if(t>=.801) return;
-      const [,,gx,gy,tx,ty]=frame;
+      const {gx,gy,tx,ty}=position(t);
       const pulseAtGuard=pulse(-.205,-.155,-.109,.029,t);
       if(pulseAtGuard) this.flare(c,735,686,21,pulseAtGuard*.83,-.14);
       if(!gx) return;
@@ -460,15 +588,97 @@
       c.restore();
     }
 
+    // Cel access is shared by full images and the small seven-row strip.
+    // Decode each contour only once. No pixel reads or per-frame filters.
+    layer(c,index,mask,x=0,y=0,ox=0,oy=0,a=0,k=1) {
+      const image=this.plates[index>=26?"torso":sheet[index][1]];
+      c.save();
+      c.translate(x,y); c.rotate(a); c.scale(k,k); c.translate(-ox,-oy);
+      if(mask) {
+        if(!mask.path)mask.path=new Path2D(mask.svg);
+        c.clip(mask.path);
+      }
+      if(!mask&&image&&index<26)c.drawImage(image,0,0,W,H);
+      else {
+        const dest=mask||{x:0,y:0,w:W,h:H};
+        const w=image ? image.naturalWidth||image.width : this.cell;
+        const h=image ? (image.naturalHeight||image.height)/(index>=26?2:1) : this.cell*9/16;
+        const left=image?0:index%4*w,top=image?(index===27?h:0):Math.floor(index/4)*h;
+        c.drawImage(image||this.plates.lite,left+dest.x*w/W,top+dest.y*h/H,
+          dest.w*w/W,dest.h*h/H,dest.x,dest.y,dest.w,dest.h);
+      }
+      c.restore();
+    }
+
+    // The sleeve turns on the shoulder under the pauldron. The wrist
+    // follows the grip, the elbow turns with it. The hilt never leaves
+    // the gauntlet after the last finger closes.
+    actor(c,t,i) {
+      const {gx,gy,a,len,d,lipX,lipY}=position(t);
+      const [rx,ry,ex,ey,px,py,arm]=forearms[i];
+      const [,hx,hy]=i<2?sample(clasp,t):[0,gx,gy];
+      const [,radius,tilt]=sample(reach,t);
+      const turn=i<2?0:a+tilt-atan2(py-ry,px-rx);
+      const scale=i<2?1:radius/hypot(px-rx,py-ry);
+      const elbowX=hx+scale*((ex-rx)*cos(turn)-(ey-ry)*sin(turn));
+      const elbowY=hy+scale*((ex-rx)*sin(turn)+(ey-ry)*cos(turn));
+      this.layer(c,26);
+      const lift=ease(.375,.787,t);
+      if(lift && i<16)this.layer(c,15,hem,408,453,409,432,-.298*(1-lift),1.02);
+      if(i>16)this.layer(c,17,train,566,437,602,367,-.336*ease(.794,.953,t),1.182);
+      // Upper arms stay beneath their own armour, including the narrow
+      // overlap at the couter when the wrist faces the camera.
+      const bicep=atan2(elbowY-449,elbowX-1198)-.226;
+      if(i!==17) {
+        const k=min(1.09,hypot(elbowX-1198,elbowY-449)/256);
+        this.layer(c,14,upper,elbowX,elbowY,1433,528,bicep,k);
+      }
+      this.layer(c,26,shoulder);
+      if(i<13) {
+        const j=max(6,i);
+        const [sx,sy,ax,ay,glove]=scabbards[j-6];
+        const bend=atan2(ay+lipY-sy-492,ax+lipX-sx-540)-2.72;
+        this.layer(c,11,leftUpper,540,492,540,492,bend,1.09);
+        this.layer(c,j,glove,lipX,lipY,sx,sy);
+        this.layer(c,26,leftShoulder);
+      } else {
+        this.layer(c,14,relaxed,517,504,517,504,.33*(1-ease(.627,.779,t)),1.13);
+        this.layer(c,26,leftShoulder);
+      }
+      // Use the actual forged length as the third axis rotates towards
+      // the lens. Only the exposed blade is in front of the scabbard.
+      if(i<2)this.layer(c,0,openHandle,gx,gy,742,704,a+.189);
+      if(i>=2)this.layer(c,i,arm,hx,hy,rx,ry,turn,scale);
+      c.save();c.translate(gx,gy);c.rotate(a);
+      if(d<len) {
+        c.beginPath(); c.rect(-d-3,-304,500+d,608);
+        c.rect(-138,-270,192,206);c.rect(-138,64,192,206);c.clip();
+      }
+      if(i<16)this.layer(c,11,steel,0,0,1341,416,.322,len/1036.1);
+      else this.layer(c,21,contact,0,0,1261,376,.4266,len/1326.902);
+      c.restore();
+      if(i<2)this.layer(c,i,arm,hx,hy,rx,ry,turn,scale);
+    }
+
     follow(c,t,frame) {
       const [start,,gx,gy,tx,ty,from,to,zoom]=frame;
       const next=sheet[sheet.indexOf(frame)+1];
       const u=ramp(start,next?.[0] ?? 1.039,t);
-      const x=mix(from,to,next ? u : 1-(1-u)**2);
+      const x=this.rig ? mix(1178,334,ramp(1.014,1.039,t)) : mix(from,to,next ? u : 1-(1-u)**2);
       const [,,ax,ay,bx,by]=strike;
       const y=ay+(x-ax)*(by-ay)/(bx-ax);
       const turn=atan2(ay-by,ax-bx)-atan2(gy-ty,gx-tx);
-      c.translate(x,y); c.rotate(turn); c.scale(zoom,zoom); c.translate(-gx,-gy);
+      const k=this.rig ? 1.16+.051*(1-ease(1.014,1.023,t)) : zoom;
+      c.translate(x,y); c.rotate(turn); c.scale(k,k); c.translate(-gx,-gy);
+    }
+
+    negative(c,t,i) {
+      const u=ramp(1.014,1.039,t),v=ease(1.014,1.039,t);
+      this.layer(c,27,undefined,910-158*u,470+15*u,836,470,.045-.092*u,1.147);
+      if(i===24 && u>.66)this.layer(c,25,reverseSleeve,1150-158*v,477,954,423,.18-.31*v,1.08);
+      c.save(); this.follow(c,t,sheet[i]);
+      this.layer(c,i,impressions[i-23]);
+      c.restore();
     }
 
     paint(c,t,paper=false) {
@@ -500,9 +710,11 @@
         }
         c.beginPath(); c.rect(0,top,W,height); c.clip();
       }
-      if(frame[6]) this.follow(c,t,frame);
+      if(frame[6]&&!this.rig) this.follow(c,t,frame);
       const plate=this.plates[frame[1]];
-      if(plate) c.drawImage(plate,0,0,W,H);
+      if(this.rig && i<22 && i!==16) this.actor(c,t,i);
+      else if(this.rig&&i>=23)this.negative(c,t,i);
+      else if(plate) c.drawImage(plate,0,0,W,H);
       else {
         const cell=sheet.indexOf(frame), dx=this.cell, dy=dx*9/16;
         c.drawImage(this.plates.lite,cell%4*dx,Math.floor(cell/4)*dy,dx,dy,0,0,W,H);
