@@ -36,7 +36,7 @@
     [ .908,"strikeStart",1264,315,27,582],
     strike,
     [ .992,"ink",       1261,376,53,925],
-    // Guard x at the start and end of each exposure, then camera zoom.
+    // Whole-painting fallback only. Start/end guard x and camera zoom.
     [reverse(1793),"inkDrive", 996,517,17,941,1000,974,1.087],
     [reverse(1827),"inkCross", 679,639, 0,910, 653,627,1.124],
     [reverse(1861),"inkFollow",360,753, 0,917, 343,334,1.133]
@@ -162,6 +162,10 @@
     return {gx,gy,a,len,d,tx:gx-ca*d,ty:gy-sa*d,
       lipX,lipY};
   }
+  function exposed(frame) {
+    const [,,gx,gy,tx,ty]=frame||[];
+    return {gx,gy,tx,ty};
+  }
   // The ink reverse is a second setup on the opposite side of the cut.
   // Record the three shortened projections along the very same tangent.
   const reverseSleeve=contour("M767 526 Q813 394 925 358 Q1027 341 1085 478 Q1086 561 1039 585 L906 613 Q807 618 767 526Z");
@@ -188,11 +192,13 @@
       this.narrow=ease(1.61,.54,scene.w/scene.h);
       const bank=art.lite;
       this.cell=bank && (bank.naturalWidth||bank.width)/4;
-      this.rig=!!art.torso||this.cell===656;
       const rows=bank && Math.round((bank.naturalHeight||bank.height)/(this.cell*9/16));
       // A cached six-row strip ends at 'ink'. Its final tile was blank.
       const count=rows===6 ? 23 : rows*4;
       this.exposures=sheet.filter((frame,i)=>i<count || art[frame[1]]);
+      // A failed strip may leave only a few individual exposures. In
+      // that case keep the original whole paintings until a fresh replay.
+      this.rig=this.cell===656 || (!!art.torso && this.exposures.length===sheet.length);
       this.worldPlate=art.world;
       let seed=48;
       const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -440,15 +446,17 @@
       c.restore();
     }
 
-    // The moving edge is always the exact blade on this exposure.
-    // Sweep light back towards the guard and point on the previous one.
+    // Sweep light from the moving edge back to the previous shutter
+    // position. Sampling by time keeps the arc stable at any refresh rate.
     // Individual strands peel off the arc, drift and go out after impact.
     wake(c,t,frame) {
       const up=t<.757;
-      const {gx,gy,tx,ty}=position(t);
-      if(t<.627 || t>=.97 || !gx) return;
-      const index=sheet.indexOf(frame);
-      const {gx:hx,gy:hy,tx:px,ty:py}=position(max(up?.578:.801,t-(up?.038:.025)));
+      if(t<.627 || t>=.97) return;
+      const {gx,gy,tx,ty}=this.rig?position(t):exposed(frame);
+      if(!gx)return;
+      const {gx:hx,gy:hy,tx:px,ty:py}=this.rig
+        ? position(max(up ? .578 : .801,t-(up ? .038 : .025)))
+        : exposed(sheet[sheet.indexOf(frame)-1]);
       const theta=atan2(gy-ty,gx-tx), s=sin(theta), b=cos(theta);
       const length=hypot(gx-tx,gy-ty);
       const f=up?ramp(.627,.757,t):ramp(.801,.966,t);
@@ -546,7 +554,7 @@
       if(frame[1]==="visor") return this.visor(c,t);
       this.wake(c,t,frame);
       if(t>=.801) return;
-      const {gx,gy,tx,ty}=position(t);
+      const {gx,gy,tx,ty}=this.rig?position(t):exposed(frame);
       const pulseAtGuard=pulse(-.205,-.155,-.109,.029,t);
       if(pulseAtGuard) this.flare(c,735,686,21,pulseAtGuard*.83,-.14);
       if(!gx) return;
@@ -598,15 +606,12 @@
         if(!mask.path)mask.path=new Path2D(mask.svg);
         c.clip(mask.path);
       }
-      if(!mask&&image&&index<26)c.drawImage(image,0,0,W,H);
-      else {
-        const dest=mask||{x:0,y:0,w:W,h:H};
-        const w=image ? image.naturalWidth||image.width : this.cell;
-        const h=image ? (image.naturalHeight||image.height)/(index>=26?2:1) : this.cell*9/16;
-        const left=image?0:index%4*w,top=image?(index===27?h:0):Math.floor(index/4)*h;
-        c.drawImage(image||this.plates.lite,left+dest.x*w/W,top+dest.y*h/H,
-          dest.w*w/W,dest.h*h/H,dest.x,dest.y,dest.w,dest.h);
-      }
+      const dest=mask||{x:0,y:0,w:W,h:H};
+      const w=image ? image.naturalWidth||image.width : this.cell;
+      const h=image ? (image.naturalHeight||image.height)/(index>=26?2:1) : this.cell*9/16;
+      const left=image?0:index%4*w,top=image?(index===27?h:0):Math.floor(index/4)*h;
+      c.drawImage(image||this.plates.lite,left+dest.x*w/W,top+dest.y*h/H,
+        dest.w*w/W,dest.h*h/H,dest.x,dest.y,dest.w,dest.h);
       c.restore();
     }
 
