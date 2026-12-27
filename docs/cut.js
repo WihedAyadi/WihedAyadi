@@ -519,9 +519,14 @@
   const tablet="./assets/passage-tablet.mp4";
   const supported=document.createElement("video").canPlayType?.('video/mp4; codecs="avc1.640020"');
   let film=null, failed=false, timeout=0, fallback=0, viewport;
+  // A stable scrollbar gutter still narrows the page and fixed layers
+  // when overflow is locked, even if the root reports the full viewport.
+  function pageWidth() {
+    return document.body.clientWidth || document.documentElement.clientWidth;
+  }
   function source() {
     if(save || !supported || failed || quiet.matches) return;
-    const ratio=document.documentElement.clientWidth/innerHeight;
+    const ratio=pageWidth()/innerHeight;
     // Split near the geometric means of adjacent aspect ratios to limit cropping.
     if(ratio>=1.26 && ratio<=2.35) return wide;
     if(ratio>=.39 && ratio<=.65) return phone;
@@ -546,7 +551,7 @@
     video.disablePictureInPicture=video.disableRemotePlayback=true;
     video.preload="auto";
     video.tabIndex=-1;
-    layer.addEventListener("pointerdown",finish);
+    bindSkip(layer);
     layer.append(video);
     screen.before(layer);
     film={file,video,layer};
@@ -696,7 +701,7 @@
     if(quiet.matches) return;
     if(!requested.has("lite")) return load("lite");
     if(!images.lite && active) return;
-    if(DrawScene.needsWorld(document.documentElement.clientWidth,innerHeight) &&
+    if(DrawScene.needsWorld(pageWidth(),innerHeight) &&
         !requested.has("world")) load("world");
     if(save && images.lite) return;
     // Warm the close-ups first. Leave the remaining exposures to visitors
@@ -720,7 +725,7 @@
   window.addEventListener("resize",()=>{
     if(!ended) return preload();
     if(!viewport) return;
-    const w=document.documentElement.clientWidth, h=innerHeight;
+    const w=pageWidth(), h=innerHeight;
     if(w===viewport.w && h===viewport.h) return;
     // Mobile browser controls can retract when the cut scrolls to Work.
     // Keep the active clip through height-only changes, but reselect the
@@ -795,7 +800,7 @@
   }
   function prepare() {
     const model=window.projectArt?.prepare();
-    const w=document.documentElement.clientWidth, h=window.innerHeight;
+    const w=pageWidth(), h=window.innerHeight;
     const scale=min(devicePixelRatio||1,2,sqrt(1750000/(w*h)));
     const box=art.getBoundingClientRect();
     const x=box.left+box.width*.5, y=box.top-section.getBoundingClientRect().top+box.height*.5;
@@ -929,6 +934,18 @@
   });
   document.addEventListener("visibilitychange",()=>{ if(document.hidden) finish(); });
   window.addEventListener("pagehide",finish);
-  screen.addEventListener("pointerdown",finish);
+  function skipPointer(event) {
+    // Cancel the compatibility mousedown to keep focus on the heading.
+    // A touchstart can still target the overlay after pointerdown hides it.
+    // Cancel that too, before the browser sends a click to the page below.
+    if(!ended && event.type!=="touchstart") return;
+    event.preventDefault();
+    finish();
+  }
+  function bindSkip(overlay) {
+    overlay.addEventListener("pointerdown",skipPointer);
+    overlay.addEventListener("touchstart",skipPointer,{passive:false});
+  }
+  bindSkip(screen);
   window.swordCut={start,finish};
 })();

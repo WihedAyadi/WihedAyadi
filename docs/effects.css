@@ -104,6 +104,8 @@ html:has(.is-paused) { scroll-behavior: auto; }
 }
 body.preparing .passage-film { opacity: 0; }
 body.preparing, body.cutting, body:has(#game[open]) { overflow: hidden; }
+/* Keep the enlarged globe from widening the mobile viewport as the film fades. */
+body.cutting .work { overflow-x: clip; }
 body.cutting .gallery { visibility: hidden; }
 body.cutting .intro, body.cutting .masthead, body.cutting .scroll-hint,
 body.cutting .motion, body.cutting .player {
