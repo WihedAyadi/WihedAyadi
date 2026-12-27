@@ -60,7 +60,7 @@
   const upper=contour("M1138 494 Q1250 403 1398 451 Q1472 560 1411 638 Q1276 662 1152 574Z");
   const shoulder=contour("M1070 448 Q1088 333 1188 336 Q1293 332 1374 516 Q1243 474 1101 525Z");
   const train=contour("M0 281 C104 320 76 192 215 170 C284 157 310 173 338 175 C439 177 451 204 520 239 Q558 246 624 311 L618 369 Q509 369 370 504 Q261 549 200 576 L0 710 0 481 C46 516 107 480 139 400 Q196 311 316 309 Q360 305 416 323 Q303 276 160 325 Q53 360 0 337Z");
-  const hem=contour("M0 486 C94 428 124 394 242 416 S341 438 428 428 L372 504 263 537 0 688Z");
+  const hem=contour("M0 479 C77 448 91 415 174 414 C240 414 306 455 351 439 Q398 431 428 432 L372 504 263 537 0 575Z");
   // The glove and hilt share a pose after contact. Open palms pivot at
   // the wrist. Closed fists register at the guard and pommel.
   const gauntlets=[
@@ -135,22 +135,20 @@
     return {ex,ey,d:hypot(ex-fx,ey-fy),angle:atan2(ey-fy,ex-fx)};
   }
 
-  // Near hand on the scabbard, grouped with its vambrace. Its second
-  // anchor stays at the shoulder as the free arm drops out of frame.
-  const scabbards=[
-    [708,725,311,621,"M0 839 L304 762 C216 719 121 592 319 506 L398 489 Q547 516 520 628 L459 660 Q531 662 550 704 L681 666 Q698 663 719 784 L571 820 Q567 890 407 859 L0 969Z"],
-    [678,704,280,615,"M0 819 L260 744 C167 702 130 573 228 540 Q303 480 391 489 L481 621 449 636 Q504 626 527 681 L651 641 Q676 649 690 770 L542 808 Q504 865 367 851 L0 957Z"],
-    [569,731,260,635,"M0 828 L213 769 Q69 560 287 496 L389 501 413 629 367 670 Q413 684 425 715 L553 675 Q568 677 582 791 L438 831 Q435 872 289 888 L0 965Z"],
-    [536,740,272,627,"M0 837 L201 782 Q69 541 329 495 L445 504 416 640 370 692 Q398 703 402 729 L526 687 Q540 701 558 791 L416 831 Q390 888 243 885 L0 968Z"],
-    [457,746,236,622,"M0 825 L114 784 Q96 729 119 678 Q145 514 316 512 L421 520 423 632 292 703 311 736 444 691 Q461 705 477 796 L328 843 Q347 886 167 890 L0 938Z"],
-    [350,764,215,641,"M0 819 L53 802 Q32 753 69 701 L134 599 Q152 503 322 505 L421 513 426 639 213 718 239 753 337 712 Q358 719 369 813 L249 850 Q275 905 85 896 L0 923Z"],
-    [310,867,210,662,"M0 900 L30 899 Q14 782 88 733 L136 649 Q173 567 316 533 L402 552 439 629 180 798 208 850 297 816 Q317 842 324 909 L0 992Z"],
-    [312,904,231,701,"M0 902 L20 898 Q36 788 103 749 L151 675 Q175 569 330 542 L429 550 425 672 177 825 213 878 301 853 Q330 910 324 944 L0 977Z"],
+  // All four fingers and the throat of the scabbard remain locked together.
+  // As the tip clears, the hand drops back independently of the blade.
+  const sheathGrip=contour("M0 839 L339 756 C277 709 353 640 450 665 Q520 662 548 707 L648 679 681 669 C691 666 714 752 717 786 L570 822 Q587 856 536 854 Q485 874 408 861 L0 968Z");
+  const leftShoulder=contour("M387 516 L412 489 Q387 497 405 472 Q484 349 587 342 Q697 332 691 465 L664 522 Q618 499 560 506 Q462 476 387 516Z");
+  const leftUpper=contour("M145 581 Q163 554 190 540 Q226 514 266 510 Q290 505 315 511 L336 508 Q353 487 411 476 Q557 446 579 550 C559 590 489 633 454 612 Q409 622 382 631 L282 682 Q208 669 205 606 Q151 612 145 581Z");
+  const leftCouter=contour("M237 883 Q244 849 249 844 C240 811 277 781 308 757 Q324 720 375 732 C418 740 456 791 452 837 Q448 852 441 862 L435 881 Q378 807 308 834 Q257 846 237 883Z");
+  const wristSeal=contour("M271 692 C292 652 362 634 410 647 Q439 656 445 684 C437 720 387 739 332 752 Q269 742 271 692Z");
+  const leftVambrace=contour("M41 867 Q34 835 80 792 L165 675 Q212 624 300 693 C344 713 308 780 249 818 Q228 832 202 851 C164 793 54 824 41 867Z");
+  const leftElbow=[
+    [.06,262,596],[.26,261,591],[.35,247,582],[.413,224,582],
+    [.502,206,594],[.541,206,604],[.58,214,635],[.63,255,701],
+    [.667,299,750],[.754,361,762],[.842,380,759],[.932,375,761]
   ];
-  const relaxed=contour("M409 500 Q479 470 641 513 L532 941 203 941 L230 881 Q247 793 318 740 L373 628 368 608 412 559 381 560Z");
-  const leftUpper=contour("M187 566 Q231 501 329 512 Q396 473 516 504 L600 519 Q628 607 431 638 L279 690 Q176 656 187 566Z");
-  const leftShoulder=contour("M379 515 Q450 340 583 339 Q699 336 694 482 L666 526 Q625 489 562 506 Q462 476 379 515Z");
-  for(const part of [...gauntlets,...scabbards]) if(part) part[part.length-1]=contour(part.at(-1));
+  for(const part of gauntlets) if(part) part[part.length-1]=contour(part.at(-1));
 
   // Time, guard, sword pitch, projected length and distance to the throat.
   // The scabbard and point part company once the full length is exposed.
@@ -174,8 +172,13 @@
     [.563,299,.03],[.649,311,-.007],[.733,290,-.021],[.801,284,.011],
     [.867,290,-.014],[.917,281,-.043],[.932,302,-.072]
   ];
+  // The sheath follows the sword until .539. The hidden .526 control
+  // sets the tangent there. (P.553 - P.526) / .027 matches the velocity
+  // of the throat along the blade at clearance in painting units/sec.
   const release=[
-    [.539,351,754],[.556,326,779],[.584,304,838],[.622,305,939],[.667,367,1087]
+    [.526,382.26344,767.86467],[.539,348.793105,751.120341],[.553,325,765],
+    [.584,304,838],[.622,305,939],[.667,367,1050],[.713,448,1070],
+    [.757,482,1075],[.801,497,1079]
   ];
   const clasp=[
     [-.48,1031,506],[-.391,1026,512],[-.285,981,586],
@@ -693,6 +696,38 @@
       c.restore();
     }
 
+    sheath(c,t,lipX,lipY,a) {
+      const [,x,y]=sample(leftElbow,t);
+      // Source pitch is -.254 rad. Continue the blade's pitch and
+      // angular velocity at clearance, easing to -.300 with zero spin.
+      // The Hermite start tangent is .18929 rad/sec times .084 sec.
+      const u=ramp(.539,.623,t);
+      const tilt=t<.539 ? a+.254 : -.071949715+.025949715*u*u*(3-2*u)+.01590042*u*(1-u)**2;
+      // Keep the wrist 314 units left and 34 up from the throat in
+      // the gauntlet painting. Both recede together as the arm extends.
+      const k=1-.15*ease(.29,.58,t);
+      const wx=lipX+k*(-314*cos(tilt)+34*sin(tilt));
+      const wy=lipY+k*(-314*sin(tilt)-34*cos(tilt));
+      const axis=atan2(wy-y,wx-x);
+      const d=hypot(wy-y,wx-x);
+      const turn=atan2(y-465,x-517)-2.803;
+      this.layer(c,11,leftUpper,x,y,225,612,turn,1.03);
+      this.layer(c,26,leftShoulder);
+      // The two rims of the couter stay on one hinge. Reveal the
+      // rigid vambrace under them as it turns out of foreshortening.
+      // The ribbed wrist can slide inside the flared end of the sleeve.
+      const dmax=243,slide=(d-dmax+hypot(d-dmax,25))*.5;
+      const swivel=ease(.31,.589,t);
+      this.layer(c,6,wristSeal,wx,wy,390,691,mix(tilt,axis-1.06,swivel),k);
+      c.save();c.translate(x,y);c.rotate(axis);
+      c.beginPath();c.moveTo(122,-84);c.lineTo(110,-76);c.lineTo(44,-77);
+      c.quadraticCurveTo(-17,-15,40,90);c.lineTo(345,90);c.lineTo(345,-84);c.closePath();c.clip();
+      this.layer(c,13,leftVambrace,d-slide-34*(1-swivel),4,132,849,-2.24+.08*(1-swivel),1.038);
+      c.restore();
+      this.layer(c,14,leftCouter,x,y,369,785,axis-2.04+.145*(1-swivel),1.092);
+      this.layer(c,6,sheathGrip,lipX,lipY,704,725,tilt,k);
+    }
+
     // The sleeve turns on the shoulder under the pauldron. The wrist
     // follows the grip while the elbow travels on a separate curve.
     actor(c,t,i) {
@@ -705,7 +740,12 @@
       const {ex:elbowX,ey:elbowY,d:distance,angle}=armPose(t,gx,gy,a,radius,tilt);
       this.layer(c,26);
       const lift=ease(.375,.787,t);
-      if(lift && i<16)this.layer(c,15,hem,408,453,409,432,-.298*(1-lift),1.02);
+      // Keep both ends of the hem hidden as the elbow uncovers the cape.
+      if(lift && i<16) {
+        c.save(); c.globalAlpha*=ease(.375,.454,t);
+        this.layer(c,15,hem,408,453,409,432,-.298*(1-lift),1.02+.194*(1-lift));
+        c.restore();
+      }
       if(i>16)this.layer(c,17,train,566,437,602,367,-.336*ease(.794,.953,t),1.182);
       // Upper arms stay beneath their own armour, including the narrow
       // overlap at the couter when the wrist faces the camera.
@@ -713,17 +753,7 @@
       const k=min(1.09,hypot(elbowX-1198,elbowY-449)/256);
       this.layer(c,14,upper,elbowX,elbowY,1433,528,bicep,k);
       this.layer(c,26,shoulder);
-      if(i<13) {
-        const j=max(6,i);
-        const [sx,sy,ax,ay,glove]=scabbards[j-6];
-        const bend=atan2(ay+lipY-sy-492,ax+lipX-sx-540)-2.72;
-        this.layer(c,11,leftUpper,540,492,540,492,bend,1.09);
-        this.layer(c,j,glove,lipX,lipY,sx,sy);
-        this.layer(c,26,leftShoulder);
-      } else {
-        this.layer(c,14,relaxed,517,504,517,504,.33*(1-ease(.627,.779,t)),1.13);
-        this.layer(c,26,leftShoulder);
-      }
+      this.sheath(c,t,lipX,lipY,a);
       this.sleeve(c,elbowX,elbowY,angle,distance);
       // Seen edge-on at first, the thumb rolls forward as the curled
       // fingers close. The handle stays fixed behind the knuckles.
