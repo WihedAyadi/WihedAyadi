@@ -226,6 +226,11 @@ body.cutting:not(.arrived) .passage-film + .cut { opacity: 0; }
 
 /* Keep both desktop controls inside the gutters beside the project list. */
 @media (min-width: 1101px) and (min-height: 461px) {
+  /* Defer header blur until the film has faded into the live page. */
+  body.cutting:has(.passage-film) .masthead.scrolled::before {
+    backdrop-filter: none;
+    transition: none;
+  }
   .scrolled ~ .motion { left: max(calc(4.7vw - 1.8rem), (100vw - 110rem) / 2); }
   .scrolled ~ .player { right: max(calc(4.7vw - 1.8rem), (100vw - 110rem) / 2); }
 }
