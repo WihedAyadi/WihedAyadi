@@ -546,6 +546,7 @@
     video.disablePictureInPicture=video.disableRemotePlayback=true;
     video.preload="auto";
     video.tabIndex=-1;
+    layer.addEventListener("pointerdown",finish);
     layer.append(video);
     screen.before(layer);
     film={file,video,layer};
@@ -573,8 +574,35 @@
       this.recording={w,h,span,anchor,angle,dest};
       this.c=screen.getContext("2d");
       this.arrival=new Arrival({w:screen.width,c:this.c,unit:hypot(screen.width,screen.height)/1650});
+      this.arrival.fit=(...bounds)=>this.fitTrace(...bounds);
       this.fit();
     }
+
+    // Move a smaller canvas with the glint. The film layer still catches
+    // skips over the entire screen. All positions stay in backing pixels.
+    fitTrace(left,top,right,bottom) {
+      const {view,c}=this, {style}=screen;
+      const w=this.arrival.width, h=Math.round(view.h*view.scale);
+      const x=max(0,Math.floor(left)-2), y=max(0,Math.floor(top)-2);
+      const dx=min(w,Math.ceil(right)+2)-x, dy=min(h,Math.ceil(bottom)+2)-y;
+      if(!this.tile || dx>screen.width || dy>screen.height) {
+        // Reserve space for the full hairline and the changing trail.
+        const wide=this.arrival.rule.phone || h>2*w;
+        const width=this.tile ? screen.width : Math.ceil(w*(wide ? 1 : .56));
+        const height=this.tile ? screen.height : Math.ceil(h*(w>2*h ? .45 : .4));
+        screen.width=dx>width ? w : width;
+        screen.height=dy>height ? h : height;
+        style.width=100*screen.width/w+"%";
+        style.height=100*screen.height/h+"%";
+        this.tile=true;
+      }
+      const ox=min(x,w-screen.width), oy=min(y,h-screen.height);
+      style.transform="translate3d("+100*ox/screen.width+"%,"+100*oy/screen.height+"%,0)";
+      c.setTransform(1,0,0,1,0,0);
+      c.clearRect(0,0,screen.width,screen.height);
+      c.translate(-ox,-oy);
+    }
+
     fit() {
       const {view,recording:{w,h}}=this;
       const sx=view.w/w, sy=view.h/h;
@@ -613,8 +641,11 @@
         art.style.transform="translate3d("+(cx-view.x)+"px,"+(cy-view.y)+"px,0) scale("+(r/(view.size*.288))+")";
         this.layer.style.opacity=1-curve(1.77,2.087,t);
       }
-      const k=screen.width/view.w;
-      if(t>=1.677) this.c.clearRect(0,0,screen.width,screen.height);
+      const k=this.arrival.width/view.w;
+      if(this.tile && t>=2.115) {
+        this.c.setTransform(1,0,0,1,0,0);
+        this.c.clearRect(0,0,screen.width,screen.height);
+      }
       this.arrival.draw(t,cx*k,cy*k,r*k,true);
     }
   }
@@ -697,6 +728,7 @@
     if(!film || w!==viewport.w || abs(h-viewport.h)>.25*viewport.h) return finish();
     viewport.h=h;
     screen.height=Math.round(h*viewport.scale);
+    if(scene) scene.tile=false;
     if(scene && !scene.arrival.ready) scene.fit();
   });
   preload();
@@ -725,6 +757,7 @@
         video.onplaying=video.onended=video.onwaiting=video.onpause=null;
         layer.hidden=true;
         layer.style.opacity="";
+        screen.style.width=screen.style.height=screen.style.transform="";
         art.style.transform=art.style.visibility="";
         video.pause();
         if(video.readyState && !video.error) video.currentTime=0;

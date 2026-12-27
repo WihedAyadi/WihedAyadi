@@ -206,7 +206,7 @@
   // Leave the moving dial on its tangent. The final part of the trajectory
   // writes the actual hairline above the open project, even in the one-column
   // layout where the illustration sits underneath the project title.
-  function illuminate(c,t,x,y,r,{dial,phase},rule,unit) {
+  function illuminate(c,t,x,y,r,{dial,phase},rule,unit,fit) {
     if(!rule || t<1.677 || t>=2.115) return;
     const {width,phone}=rule;
     const right=rule.x+width, top=rule.y;
@@ -231,13 +231,29 @@
       ];
     }
     const [hx,hy]=path(t), [tx,ty]=path(t-.105);
+    const radius=unit*(21-10*ease(1.868,2.06,t));
     const bright=ease(1.677,1.75,t)*(1-ease(2.035,2.115,t));
+    const points=[];
+    for(let i=1;i<=24;i++) points.push(path(t-.105*(1-i/24)));
+    if(fit) {
+      // Include both axes of the glow, the rule and all possible joins
+      // of the 15-unit stroke (the canvas miter limit is 10).
+      let left=tx, top=ty, rightEdge=tx, bottom=ty;
+      for(const [x,y] of points) {
+        left=min(left,x); rightEdge=max(rightEdge,x);
+        top=min(top,y); bottom=max(bottom,y);
+      }
+      if(t>1.94) rightEdge=max(rightEdge,right);
+      const pad=75*unit;
+      fit(min(left-pad,hx-radius*9),min(top-pad,hy-radius*4),
+          max(rightEdge+pad,hx+radius*9),max(bottom+pad,hy+radius*4));
+    }
     c.save();
     c.globalCompositeOperation="lighter";
     c.globalAlpha=bright;
     c.beginPath();
     c.moveTo(tx,ty);
-    for(let i=1;i<=24;i++) c.lineTo(...path(t-.105*(1-i/24)));
+    for(const p of points) c.lineTo(...p);
     const g=c.createLinearGradient(tx,ty,hx,hy);
     g.addColorStop(0,"#ffa63200");
     g.addColorStop(.55,"#ff9c21ac");
@@ -254,7 +270,7 @@
       c.beginPath(); c.moveTo(hx,hy); c.lineTo(right,top); c.stroke();
     }
     c.restore();
-    spark(c,hx,hy,unit*(21-10*ease(1.868,2.06,t)),bright);
+    spark(c,hx,hy,radius,bright);
   }
 
   let tail=null;
@@ -325,8 +341,9 @@
       }
       // Film already includes the metalwork. Reuse its projection to
       // trace a path to the actual open project in the visitor's layout.
+      if(traceOnly && t<1.677) return;
       const frame=armillary(traceOnly ? null : this.c,t,x,y,r);
-      illuminate(this.c,t,x,y,r,frame,this.rule,this.unit);
+      illuminate(this.c,t,x,y,r,frame,this.rule,this.unit,this.fit);
     }
 
     finish(natural) {

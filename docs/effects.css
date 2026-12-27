@@ -92,12 +92,12 @@ html:has(.is-paused) { scroll-behavior: auto; }
 }
 .passage-film {
   z-index: 39;
-  pointer-events: none;
   overflow: hidden;
   contain: paint;
   background: #080705;
 }
 .passage-film video {
+  pointer-events: none;
   display: block;
   max-width: none;
   transform-origin: top left;
